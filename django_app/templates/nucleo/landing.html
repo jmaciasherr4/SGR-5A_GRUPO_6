@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ config.nombre_restaurante }} - Inicio{% endblock %}
+{% block body_class %}sgr-landing{% endblock %}
+
+{% block layout %}
+<div class="sgr-landing">
+    <!-- Cabecera pública con ondas SVG lila/dorado del prototipo Figma (01_landing_page1.png) -->
+    <section class="sgr-landing-hero pb-5">
+        <div class="sgr-landing-wave-left" aria-hidden="true"></div>
+        <svg aria-hidden="true" class="sgr-landing-svg-waves" viewBox="0 0 840 360" preserveAspectRatio="none">
+            <path d="M160 0H840V225C661 284 545 169 385 192C281 207 217 157 160 0Z"
+                  fill="color-mix(in srgb, var(--sgr-acento) 26%, #ffffff)" />
+            <path d="M315 0H840V177C683 229 589 131 463 151C389 163 344 107 315 0Z"
+                  fill="color-mix(in srgb, var(--sgr-acento) 48%, #ffffff)" />
+            <path d="M501 0H840V117C718 159 639 94 551 105C529 78 514 43 501 0Z"
+                  fill="color-mix(in srgb, var(--sgr-primario) 55%, #ffffff)" />
+            <path d="M144 2C226 174 294 220 407 199C565 169 651 284 839 226"
+                  fill="none" stroke="#e3a82b" stroke-width="2" />
+        </svg>
+
+        <nav class="navbar navbar-expand-lg py-3 position-relative" style="z-index:2;">
+            <div class="container" style="max-width: 1180px;">
+                <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'landing' %}">
+                    {% if config.logo_url %}
+                        <img src="{{ config.logo_url }}" alt="Logo" class="sgr-sidebar-logo" style="width:44px;height:44px;">
+                    {% else %}
+                        <img src="{% static 'img/logo_SGR.png' %}" alt="SGR" class="sgr-sidebar-logo" style="width:44px;height:44px;">
+                    {% endif %}
+                    <div>
+                        <div class="fw-bold lh-1" style="font-size:17px;color:var(--sgr-texto);">{{ config.nombre_restaurante }}</div>
+                        <div class="text-muted" style="font-size:11px;">{{ config.eslogan }}</div>
+                    </div>
+                </a>
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navLanding" aria-controls="navLanding" aria-expanded="false" aria-label="Menú">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <div class="collapse navbar-collapse justify-content-end" id="navLanding">
+                    <ul class="navbar-nav align-items-lg-center gap-lg-4 my-2 my-lg-0">
+                        <li class="nav-item"><a class="nav-link sgr-nav-landing-link activo" href="#inicio">Inicio</a></li>
+                        <li class="nav-item"><a class="nav-link sgr-nav-landing-link" href="#funciones">Funciones</a></li>
+                        <li class="nav-item"><a class="nav-link sgr-nav-landing-link" href="#problema">Beneficios</a></li>
+                        <li class="nav-item"><a class="nav-link sgr-nav-landing-link" href="#preguntas">Preguntas</a></li>
+                        {% if request.usuario %}
+                            <li class="nav-item ms-lg-2">
+                                <a href="{% url 'panel' %}" class="btn btn-sgr-primario rounded-pill px-4 d-inline-flex align-items-center gap-2">
+                                    <span>Ir a mi panel</span>
+                                    <i class="bi bi-arrow-right"></i>
+                                </a>
+                            </li>
+                        {% else %}
+                            <li class="nav-item ms-lg-2">
+                                <a href="{% url 'login' %}" class="btn btn-sgr-primario rounded-pill px-4 d-inline-flex align-items-center gap-2">
+                                    <span>{{ config.landing_boton }}</span>
+                                    <i class="bi bi-arrow-right"></i>
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Hero principal -->
+        <div id="inicio" class="container pt-4 pb-3 position-relative" style="max-width: 1180px;z-index:2;">
+            <div class="row align-items-center g-5">
+                <div class="col-12 col-lg-6">
+                    <span class="d-inline-block rounded-pill px-3 py-2 mb-3 fw-semibold"
+                          style="font-size:11.5px;background:color-mix(in srgb, var(--sgr-acento) 18%, #ffffff);color:var(--sgr-primario);">
+                        {{ config.eslogan }}
+                    </span>
+                    <h1 class="fw-bold mb-3" style="font-size:clamp(2.1rem, 4vw, 3.2rem);line-height:1.1;letter-spacing:-0.035em;">
+                        {{ config.landing_titulo }}
+                    </h1>
+                    <p class="mb-4" style="font-size:15px;line-height:1.7;color:var(--sgr-texto-landing);">
+                        {{ config.landing_subtitulo|linebreaksbr }}
+                    </p>
+
+                    <div class="d-flex flex-wrap gap-3 mb-4">
+                        <a href="{% if request.usuario %}{% url 'panel' %}{% else %}{% url 'login' %}{% endif %}"
+                           class="btn btn-sgr-primario rounded-pill px-4 d-inline-flex align-items-center gap-2" style="min-height:50px;">
+                            <span>{% if request.usuario %}Ir al panel{% else %}{{ config.landing_boton }}{% endif %}</span>
+                            <i class="bi bi-arrow-right"></i>
+                        </a>
+                        <a href="#funciones" class="btn btn-sgr-secundario rounded-pill px-4 d-inline-flex align-items-center gap-2" style="min-height:50px;border-color:var(--sgr-primario);color:var(--sgr-primario);">
+                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center"
+                                  style="width:26px;height:26px;background:color-mix(in srgb, var(--sgr-acento) 18%, #ffffff);">
+                                <i class="bi bi-play-fill"></i>
+                            </span>
+                            <span>Ver funcionalidades</span>
+                        </a>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-3 text-muted small">
+                        <span class="d-inline-flex align-items-center gap-1"><i class="bi bi-check-circle-fill text-success"></i> 4 roles de usuario</span>
+                        <span class="d-inline-flex align-items-center gap-1"><i class="bi bi-check-circle-fill text-success"></i> Datos en PostgreSQL 16</span>
+                        <span class="d-inline-flex align-items-center gap-1"><i class="bi bi-check-circle-fill text-success"></i> Funciona en el navegador</span>
+                    </div>
+                </div>
+
+                <!-- Monitor mockup con tarjetas flotantes o imagen principal configurable -->
+                <div class="col-12 col-lg-6">
+                    {% if config.landing_imagen_url %}
+                        <div class="sgr-card p-2">
+                            <img src="{{ config.landing_imagen_url }}" alt="{{ config.nombre_restaurante }}" class="img-fluid rounded-4 w-100" style="max-height:390px;object-fit:cover;">
+                        </div>
+                    {% else %}
+                        <div class="sgr-landing-monitor-wrap">
+                            <div class="sgr-landing-floating-card sgr-landing-floating-top d-none d-lg-block">
+                                <div class="text-muted" style="font-size:10px;">Facturación con IVA</div>
+                                <div class="fw-bold fs-5" style="color:var(--sgr-primario);">{{ config.iva_porcentaje }}% configurado</div>
+                                <div class="d-flex align-items-end gap-1 mt-2" aria-hidden="true">
+                                    <span class="rounded-top" style="width:14px;height:10px;background:color-mix(in srgb, var(--sgr-acento) 45%, #fff);"></span>
+                                    <span class="rounded-top" style="width:14px;height:15px;background:color-mix(in srgb, var(--sgr-acento) 45%, #fff);"></span>
+                                    <span class="rounded-top" style="width:14px;height:18px;background:color-mix(in srgb, var(--sgr-acento) 45%, #fff);"></span>
+                                    <span class="rounded-top" style="width:14px;height:24px;background:var(--sgr-dorado);"></span>
+                                </div>
+                            </div>
+
+                            <div class="sgr-landing-monitor">
+                                <div class="sgr-landing-monitor-screen p-3">
+                                    <div class="row g-2 align-items-stretch">
+                                        <!-- Mini sidebar visual dentro del monitor -->
+                                        <div class="col-4 d-none d-sm-block">
+                                            <div class="rounded-3 p-2 h-100 text-center" style="background:linear-gradient(180deg, color-mix(in srgb, var(--sgr-acento) 22%, #fff), color-mix(in srgb, var(--sgr-primario) 38%, #fff));">
+                                                <div class="fw-bold small mb-2">SGR</div>
+                                                <div class="rounded-3 bg-white bg-opacity-75 p-2 mb-2" style="font-size:10px;">
+                                                    <div class="fw-semibold">4 roles</div>
+                                                    <div class="text-muted">Control activo</div>
+                                                </div>
+                                                <div class="d-grid gap-1" style="font-size:10px;">
+                                                    <div class="bg-white rounded-2 py-1 fw-semibold" style="color:var(--sgr-primario);">Mesas</div>
+                                                    <div class="bg-white bg-opacity-50 rounded-2 py-1">Pedidos</div>
+                                                    <div class="bg-white bg-opacity-50 rounded-2 py-1">Cocina</div>
+                                                    <div class="bg-white bg-opacity-50 rounded-2 py-1">Reportes</div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Vista previa de operación dentro del monitor -->
+                                        <div class="col-12 col-sm-8">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <div>
+                                                    <div class="sgr-eyebrow mb-0" style="font-size:9px;">Gestión del salón</div>
+                                                    <div class="fw-bold small">Control operativo en vivo</div>
+                                                </div>
+                                                <span class="sgr-pill libre" style="font-size:10px;padding:3px 9px;">PostgreSQL</span>
+                                            </div>
+                                            <div class="row g-2 mb-2">
+                                                <div class="col-4">
+                                                    <div class="rounded-3 p-2 border text-center" style="background:var(--sgr-error-bg);">
+                                                        <div class="text-muted" style="font-size:9px;">Mesa</div>
+                                                        <div class="fw-bold">01</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-4">
+                                                    <div class="rounded-3 p-2 border text-center" style="background:var(--sgr-exito-bg);">
+                                                        <div class="text-muted" style="font-size:9px;">Mesa</div>
+                                                        <div class="fw-bold">02</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-4">
+                                                    <div class="rounded-3 p-2 border text-center" style="background:var(--sgr-alerta-bg);">
+                                                        <div class="text-muted" style="font-size:9px;">Mesa</div>
+                                                        <div class="fw-bold">03</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="bg-white rounded-3 p-2 border d-flex justify-content-between align-items-center">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="sgr-stat-icon verde" style="width:32px;height:32px;font-size:14px;"><i class="bi bi-check2-circle"></i></span>
+                                                    <div>
+                                                        <div class="fw-semibold" style="font-size:11px;">Procedimientos y triggers</div>
+                                                        <div class="text-muted" style="font-size:9.5px;">Cocina e inventario sincronizados</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sgr-landing-monitor-stand d-none d-sm-block"></div>
+                            <div class="sgr-landing-monitor-base d-none d-sm-block"></div>
+
+                            <div class="sgr-landing-floating-card sgr-landing-floating-bottom d-none d-lg-flex align-items-center gap-2">
+                                <span class="sgr-stat-icon verde" style="width:36px;height:36px;font-size:16px;"><i class="bi bi-shield-check"></i></span>
+                                <div>
+                                    <div class="fw-bold" style="font-size:11.5px;">PostgreSQL 16 conectado</div>
+                                    <div class="text-muted" style="font-size:10px;">Alerta cocina: {{ config.minutos_alerta_pedido }} min</div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Franja inferior de 4 pilares (01_landing_page1.png) -->
+            <div class="sgr-card p-3 mt-5">
+                <div class="row g-3 text-center text-md-start">
+                    <div class="col-6 col-lg-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                        <span class="sgr-stat-icon lila" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-grid"></i></span>
+                        <span class="fw-semibold small">Gestión de mesas</span>
+                    </div>
+                    <div class="col-6 col-lg-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                        <span class="sgr-stat-icon lila" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-receipt"></i></span>
+                        <span class="fw-semibold small">Control de pedidos</span>
+                    </div>
+                    <div class="col-6 col-lg-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                        <span class="sgr-stat-icon lila" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-fire"></i></span>
+                        <span class="fw-semibold small">Pantalla de cocina</span>
+                    </div>
+                    <div class="col-6 col-lg-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                        <span class="sgr-stat-icon lila" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-graph-up"></i></span>
+                        <span class="fw-semibold small">Ventas y reportes</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección El Problema (01_landing_page2.png) -->
+    <section id="problema" class="py-5 bg-white">
+        <div class="container" style="max-width: 1020px;">
+            <div class="text-center mb-4">
+                <div class="sgr-eyebrow">El problema</div>
+                <h2 class="fw-bold">¿Tu restaurante pierde tiempo <span style="color:var(--sgr-primario);">por falta de control?</span></h2>
+            </div>
+            <div class="row g-4">
+                <div class="col-12 col-md-6">
+                    <div class="p-4 rounded-4 h-100 border" style="background:#fff5f5;border-color:#f6d4d4 !important;">
+                        <h3 class="h5 fw-bold text-danger mb-3">Sin un sistema</h3>
+                        <ul class="list-unstyled d-grid gap-2 mb-0 small text-secondary">
+                            <li><i class="bi bi-x-circle-fill text-danger me-2"></i>Pedidos anotados en papel que se pierden o leen mal.</li>
+                            <li><i class="bi bi-x-circle-fill text-danger me-2"></i>La cocina no sabe qué pedido va primero.</li>
+                            <li><i class="bi bi-x-circle-fill text-danger me-2"></i>No se sabe qué mesas están libres sin recorrer el local.</li>
+                            <li><i class="bi bi-x-circle-fill text-danger me-2"></i>Las ventas e inventarios se calculan a mano al final del día.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="p-4 rounded-4 h-100 border" style="background:#f2fbf5;border-color:#cdebd6 !important;">
+                        <h3 class="h5 fw-bold text-success mb-3">Con {{ config.nombre_restaurante }}</h3>
+                        <ul class="list-unstyled d-grid gap-2 mb-0 small text-secondary">
+                            <li><i class="bi bi-check-circle-fill text-success me-2"></i>El pedido se registra una vez y llega directo a cocina.</li>
+                            <li><i class="bi bi-check-circle-fill text-success me-2"></i>La cocina avanza cada pedido por estados, en orden.</li>
+                            <li><i class="bi bi-check-circle-fill text-success me-2"></i>El estado de cada mesa e inventario se ve en tiempo real.</li>
+                            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Los totales, facturas y cierres se calculan en PostgreSQL.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección Nuestras Funciones: generada dinámicamente desde landing_modulo (01_landing_page3.png) -->
+    <section id="funciones" class="py-5" style="background:var(--sgr-fondo);">
+        <div class="container" style="max-width: 1120px;">
+            <div class="text-center mb-5">
+                <div class="sgr-eyebrow">Nuestras funciones</div>
+                <h2 class="fw-bold">Herramientas pensadas <span style="color:var(--sgr-primario);">para tu restaurante</span></h2>
+                <p class="text-muted small mb-0">Simplifica tu trabajo y enfócate en lo más importante: tus clientes.</p>
+            </div>
+
+            <div class="row g-4 justify-content-center">
+                {% for mod in landing_modulos %}
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <div class="sgr-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="sgr-landing-feature-icon mb-3">
+                                    <i class="bi {{ mod.icono }}"></i>
+                                </div>
+                                <h3 class="h5 fw-bold mb-2">{{ mod.titulo }}</h3>
+                                <p class="text-muted small mb-3">{{ mod.descripcion }}</p>
+                            </div>
+                            <a href="{% if request.usuario %}{% url 'panel' %}{% else %}{% url 'login' %}{% endif %}"
+                               class="text-decoration-none fw-semibold small" style="color:var(--sgr-primario);">
+                                Saber más <i class="bi bi-arrow-right ms-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección Cómo Funciona + Preguntas Frecuentes (01_landing_page4.png) -->
+    <section id="preguntas" class="py-5 bg-white">
+        <div class="container" style="max-width: 1120px;">
+            <div class="text-center mb-5">
+                <div class="sgr-eyebrow">Cómo funciona</div>
+                <h2 class="fw-bold">Del pedido a la mesa <span style="color:var(--sgr-primario);">en tres pasos</span></h2>
+            </div>
+
+            <div class="row g-4 text-center mb-5 pb-3">
+                <div class="col-12 col-md-4">
+                    <div class="sgr-step-circle mx-auto mb-3"><i class="bi bi-receipt"></i></div>
+                    <div class="sgr-eyebrow">Paso 01</div>
+                    <h3 class="h6 fw-bold">El mesero toma el pedido</h3>
+                    <p class="text-muted small mb-0">Elige la mesa o para llevar, agrega los platos y la base calcula el total y ocupa la mesa.</p>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="sgr-step-circle mx-auto mb-3"><i class="bi bi-fire"></i></div>
+                    <div class="sgr-eyebrow">Paso 02</div>
+                    <h3 class="h6 fw-bold">La cocina lo prepara</h3>
+                    <p class="text-muted small mb-0">El pedido aparece en el tablero de cocina, descuenta inventario y avanza paso a paso.</p>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="sgr-step-circle mx-auto mb-3"><i class="bi bi-cash-coin"></i></div>
+                    <div class="sgr-eyebrow">Paso 03</div>
+                    <h3 class="h6 fw-bold">Se entrega y factura</h3>
+                    <p class="text-muted small mb-0">Caja emite la factura con IVA, libera la mesa y alimenta los reportes y el cierre diario.</p>
+                </div>
+            </div>
+
+            <div class="row g-4 align-items-start pt-3">
+                <div class="col-12 col-lg-4">
+                    <div class="sgr-eyebrow">Preguntas</div>
+                    <h2 class="fw-bold">Resolvemos <span style="color:var(--sgr-primario);">tus dudas</span></h2>
+                    <p class="text-muted small">Lo que más preguntan quienes empiezan a usar el sistema.</p>
+                </div>
+                <div class="col-12 col-lg-8">
+                    <div class="accordion" id="faqLanding">
+                        <div class="accordion-item rounded-4 mb-2 border overflow-hidden">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                                    ¿Quiénes pueden usar el sistema?
+                                </button>
+                            </h3>
+                            <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqLanding">
+                                <div class="accordion-body small text-muted">
+                                    Cuatro roles: administrador, mesero, cocinero y cajero. Cada uno entra con su usuario y solo ve los módulos que le corresponden.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item rounded-4 mb-2 border overflow-hidden">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                                    ¿Dónde se guarda la información?
+                                </button>
+                            </h3>
+                            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqLanding">
+                                <div class="accordion-body small text-muted">
+                                    En una base de datos PostgreSQL 16 con procedimientos almacenados, funciones, cursores, vistas y disparadores que protegen la integridad de los datos.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item rounded-4 border overflow-hidden">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                                    ¿Se puede usar desde una tableta?
+                                </button>
+                            </h3>
+                            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqLanding">
+                                <div class="accordion-body small text-muted">
+                                    Sí. La interfaz es adaptable para computadoras portátiles y tabletas en orientación vertical u horizontal, con botones táctiles amplios.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pie de página y contacto (alimentado desde configuracion) -->
+    <footer class="py-4 text-white" style="background:linear-gradient(135deg, var(--sgr-oscuro), var(--sgr-primario));">
+        <div class="container" style="max-width: 1120px;">
+            <div class="row g-3 align-items-center justify-content-between">
+                <div class="col-12 col-md-7">
+                    <div class="fw-bold">{{ config.nombre_restaurante }}</div>
+                    <div class="small opacity-75">{{ config.landing_pie }}</div>
+                    {% if config.contacto_telefono or config.contacto_correo or config.contacto_direccion or config.contacto_horario %}
+                        <div class="small opacity-75 mt-2 d-flex flex-wrap gap-3">
+                            {% if config.contacto_telefono %}<span><i class="bi bi-telephone me-1"></i>{{ config.contacto_telefono }}</span>{% endif %}
+                            {% if config.contacto_correo %}<span><i class="bi bi-envelope me-1"></i>{{ config.contacto_correo }}</span>{% endif %}
+                            {% if config.contacto_direccion %}<span><i class="bi bi-geo-alt me-1"></i>{{ config.contacto_direccion }}</span>{% endif %}
+                            {% if config.contacto_horario %}<span><i class="bi bi-clock me-1"></i>{{ config.contacto_horario }}</span>{% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="col-12 col-md-5 text-md-end">
+                    <a href="{% if request.usuario %}{% url 'panel' %}{% else %}{% url 'login' %}{% endif %}"
+                       class="btn btn-light rounded-pill px-4 fw-semibold">
+                        {% if request.usuario %}Ir al panel{% else %}{{ config.landing_boton }}{% endif %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+</div>
+{% endblock %}

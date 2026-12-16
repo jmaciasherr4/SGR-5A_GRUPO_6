@@ -66,12 +66,35 @@ SELECT * FROM detalle_pedido WHERE pedido_id = (SELECT MAX(id) FROM pedido);
 UPDATE plato SET activo = FALSE WHERE id = 15;
 INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 15, 1);   -- ESPERADO: ERROR
 UPDATE plato SET activo = TRUE WHERE id = 15;
+-- UPDATE: en un ítem registrado no se puede cambiar el precio ni el plato → ERROR
+UPDATE detalle_pedido SET precio_unitario = 0.50 WHERE pedido_id = (SELECT MAX(id) FROM pedido);   -- ESPERADO: ERROR
+UPDATE detalle_pedido SET plato_id = 1 WHERE pedido_id = (SELECT MAX(id) FROM pedido);             -- ESPERADO: ERROR
+-- Pedido entregado: no se puede modificar ni eliminar ningún ítem → ERROR
+INSERT INTO pedido (usuario_id, tipo, num_comensales) VALUES (2, 'llevar', 1);
+INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 1, 2);
+UPDATE pedido SET estado = 'en_preparacion' WHERE id = (SELECT MAX(id) FROM pedido);
+UPDATE pedido SET estado = 'listo'          WHERE id = (SELECT MAX(id) FROM pedido);
+UPDATE pedido SET estado = 'entregado'      WHERE id = (SELECT MAX(id) FROM pedido);
+UPDATE detalle_pedido SET cantidad = 99 WHERE pedido_id = (SELECT MAX(id) FROM pedido);            -- ESPERADO: ERROR
+DELETE FROM detalle_pedido WHERE pedido_id = (SELECT MAX(id) FROM pedido);                         -- ESPERADO: ERROR
+INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 3, 1);   -- ESPERADO: ERROR
+SELECT * FROM detalle_pedido WHERE pedido_id = (SELECT MAX(id) FROM pedido);                       -- sin cambios (cantidad 2)
 
 -- T02
+INSERT INTO pedido (usuario_id, tipo, num_comensales) VALUES (2, 'llevar', 1);
+INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 7, 1);
+-- INSERT con stock insuficiente → ERROR
 INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 7, 500);   -- ESPERADO: ERROR
-SELECT id, nombre, stock_actual FROM ingrediente WHERE id = 3;     -- stock real de la carne (5.50 kg)
+-- UPDATE que aumenta la cantidad por encima del stock → ERROR
+UPDATE detalle_pedido SET cantidad = 500 WHERE pedido_id = (SELECT MAX(id) FROM pedido) AND plato_id = 7;   -- ESPERADO: ERROR
+-- UPDATE razonable → permitido
+UPDATE detalle_pedido SET cantidad = 2 WHERE pedido_id = (SELECT MAX(id) FROM pedido) AND plato_id = 7;
+SELECT * FROM detalle_pedido WHERE pedido_id = (SELECT MAX(id) FROM pedido);
+SELECT id, nombre, stock_actual FROM ingrediente WHERE id = 3;     -- stock real de la carne
 
 -- T03
+INSERT INTO pedido (usuario_id, tipo, num_comensales) VALUES (2, 'llevar', 1);
+INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 7, 2);
 INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 11, 1);
 SELECT id, total FROM pedido WHERE id = (SELECT MAX(id) FROM pedido);          -- 17.00 (INSERT)
 UPDATE detalle_pedido SET cantidad = 2 WHERE pedido_id = (SELECT MAX(id) FROM pedido) AND plato_id = 11;
@@ -135,6 +158,15 @@ SELECT id, nombre, stock_actual FROM ingrediente WHERE id IN (3, 5);   -- ANTES
 UPDATE pedido SET estado = 'en_preparacion' WHERE id = (SELECT MAX(id) FROM pedido);
 SELECT id, nombre, stock_actual FROM ingrediente WHERE id IN (3, 5);   -- DESPUÉS
 SELECT * FROM movimiento_inventario ORDER BY id DESC LIMIT 2;
+-- Rechazo por stock insuficiente: el pedido NO pasa a cocina y no se registra nada
+INSERT INTO pedido (usuario_id, tipo, num_comensales) VALUES (2, 'llevar', 2);
+INSERT INTO detalle_pedido (pedido_id, plato_id, cantidad) VALUES ((SELECT MAX(id) FROM pedido), 7, 2);
+UPDATE ingrediente SET stock_actual = 0.20 WHERE id = 3;               -- se simula que casi no queda carne
+UPDATE pedido SET estado = 'en_preparacion' WHERE id = (SELECT MAX(id) FROM pedido);   -- ESPERADO: ERROR
+SELECT id, estado FROM pedido WHERE id = (SELECT MAX(id) FROM pedido);                -- sigue pendiente
+SELECT id, nombre, stock_actual FROM ingrediente WHERE id = 3;                        -- 0.20, sin cambios
+SELECT * FROM movimiento_inventario ORDER BY id DESC LIMIT 1;                         -- sin movimiento nuevo
+UPDATE ingrediente SET stock_actual = 5.00 WHERE id = 3;               -- se restablece la existencia
 
 -- T10
 SELECT id, nombre, stock_actual, stock_minimo FROM ingrediente WHERE id = 6;     -- ANTES

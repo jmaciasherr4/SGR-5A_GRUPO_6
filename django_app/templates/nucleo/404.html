@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}404 - Página no encontrada{% endblock %}
+
+{% block layout %}
+<main class="min-vh-100 d-flex align-items-center justify-content-center px-3 py-5" style="background:var(--sgr-fondo);">
+    <section class="sgr-error-card text-center">
+        {% if config.logo_url %}
+            <img src="{{ config.logo_url }}" alt="Logo" class="sgr-error-logo mx-auto mb-4">
+        {% else %}
+            <img src="{% static 'img/logo_SGR.png' %}" alt="SGR" class="sgr-error-logo mx-auto mb-4">
+        {% endif %}
+
+        <div class="mb-4">
+            <span class="sgr-error-badge-icon" style="background:#eceff7;color:var(--sgr-primario);">
+                <i class="bi bi-compass"></i>
+            </span>
+        </div>
+
+        <p class="fw-bold mb-2" style="font-size:54px;line-height:1;letter-spacing:-0.04em;color:var(--sgr-primario);">404</p>
+        <h1 class="h4 fw-bold mb-3">Página no encontrada</h1>
+        <p class="text-muted small mx-auto mb-4" style="max-width:410px;line-height:1.7;">
+            La ruta <code>{{ request.path }}</code> no existe en el sistema.
+        </p>
+
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            {% if request.usuario %}
+                <a href="{% url 'panel' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center">
+                    Volver a mi panel
+                </a>
+                <form action="{% url 'logout' %}" method="POST" class="d-inline m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Cerrar sesión</span>
+                    </button>
+                </form>
+            {% else %}
+                <a href="{% url 'landing' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center">
+                    Volver al inicio
+                </a>
+                <a href="{% url 'login' %}" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center">
+                    Iniciar sesión
+                </a>
+            {% endif %}
+        </div>
+    </section>
+</main>
+{% endblock %}

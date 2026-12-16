@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+
+{% block title %}{% if modo == 'crear' %}Nuevo usuario{% else %}Editar usuario{% endif %} - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Administración · Usuarios</div>
+        <h1 class="h3 fw-bold mb-1">{% if modo == 'crear' %}Nuevo usuario{% else %}Editar usuario @{{ usuario_obj.username }}{% endif %}</h1>
+        <p class="text-muted small mb-0">
+            <a href="{% url 'usuarios_lista' %}" class="text-decoration-none">Usuarios</a> › {% if modo == 'crear' %}Nuevo{% else %}Editar{% endif %}
+        </p>
+    </div>
+
+    <a href="{% url 'usuarios_lista' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+        <i class="bi bi-arrow-left"></i>
+        <span>Volver al listado</span>
+    </a>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- Formulario principal (04_nuevo_usuario.png) -->
+    <div class="col-12 col-xl-8">
+        <form method="POST"
+              action="{% if modo == 'crear' %}{% url 'usuarios_crear' %}{% else %}{% url 'usuarios_editar' usuario_obj.id %}{% endif %}"
+              class="sgr-card p-4"
+              novalidate>
+            {% csrf_token %}
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Datos personales</h2>
+                    <div class="text-muted small">Se guardan en la tabla <code>persona</code></div>
+                </div>
+                <span class="small text-muted">* Campos obligatorios</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-6">
+                    <label for="{{ form.nombres.id_for_label }}" class="form-label fw-semibold small">{{ form.nombres.label }} *</label>
+                    {{ form.nombres }}
+                    {% for err in form.nombres.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="{{ form.apellidos.id_for_label }}" class="form-label fw-semibold small">{{ form.apellidos.label }} *</label>
+                    {{ form.apellidos }}
+                    {% for err in form.apellidos.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="{{ form.documento.id_for_label }}" class="form-label fw-semibold small">{{ form.documento.label }} *</label>
+                    {{ form.documento }}
+                    {% for err in form.documento.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="{{ form.telefono.id_for_label }}" class="form-label fw-semibold small">{{ form.telefono.label }}</label>
+                    {{ form.telefono }}
+                    {% for err in form.telefono.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <hr class="my-4">
+
+            <div class="mb-3">
+                <h2 class="h6 fw-bold mb-0">Cuenta de acceso</h2>
+                <div class="text-muted small">Se guarda en la tabla <code>usuario</code> con contraseña cifrada en bcrypt</div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-6">
+                    <label for="{{ form.username.id_for_label }}" class="form-label fw-semibold small">{{ form.username.label }} *</label>
+                    {{ form.username }}
+                    {% for err in form.username.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="{{ form.rol_id.id_for_label }}" class="form-label fw-semibold small">{{ form.rol_id.label }} *</label>
+                    {{ form.rol_id }}
+                    {% for err in form.rol_id.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                {% if modo == 'crear' %}
+                    <div class="col-12 col-md-6">
+                        <label for="{{ form.password.id_for_label }}" class="form-label fw-semibold small">{{ form.password.label }} *</label>
+                        {{ form.password }}
+                        <div class="form-text">Mínimo 8 caracteres. Se guarda cifrada con bcrypt (10 rondas).</div>
+                        {% for err in form.password.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="{{ form.password_confirmacion.id_for_label }}" class="form-label fw-semibold small">{{ form.password_confirmacion.label }} *</label>
+                        {{ form.password_confirmacion }}
+                        {% for err in form.password_confirmacion.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center mb-4" style="background:var(--sgr-fondo);">
+                <div>
+                    <div class="fw-semibold small">Usuario activo</div>
+                    <div class="text-muted" style="font-size:12px;">
+                        Si se desactiva, no podrá iniciar sesión pero se conserva su historial (baja lógica).
+                    </div>
+                </div>
+                <div class="form-check form-switch m-0">
+                    {{ form.activo }}
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'usuarios_lista' %}" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center">Cancelar</a>
+                <button type="submit" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-floppy"></i>
+                    <span>{% if modo == 'crear' %}Guardar usuario{% else %}Guardar cambios{% endif %}</span>
+                </button>
+            </div>
+        </form>
+
+        {% if modo == 'editar' %}
+            <!-- Restablecer contraseña (bcrypt 10 rondas) -->
+            <form method="POST" action="{% url 'usuarios_clave' usuario_obj.id %}" class="sgr-card p-4 mt-4" novalidate>
+                {% csrf_token %}
+                <h2 class="h6 fw-bold mb-1">Restablecer contraseña</h2>
+                <p class="text-muted small mb-3">Asigna una nueva contraseña de acceso para @{{ usuario_obj.username }}.</p>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="id_reset_password" class="form-label fw-semibold small">Nueva contraseña *</label>
+                        <input type="password" id="id_reset_password" name="password" class="form-control" minlength="8" placeholder="Mínimo 8 caracteres" required autocomplete="new-password">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_reset_confirm" class="form-label fw-semibold small">Confirmar contraseña *</label>
+                        <input type="password" id="id_reset_confirm" name="password_confirmacion" class="form-control" minlength="8" placeholder="Repite la contraseña" required autocomplete="new-password">
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="submit" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-key"></i>
+                        <span>Actualizar contraseña</span>
+                    </button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+
+    <!-- Vista previa + Permisos del rol -->
+    <div class="col-12 col-xl-4 d-grid gap-4">
+        <div class="sgr-card p-4 text-center">
+            <div class="sgr-eyebrow mb-3">Vista previa</div>
+            <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-bold mb-3"
+                 id="prev-iniciales"
+                 style="width:72px;height:72px;background:#eceff7;color:var(--sgr-primario);font-size:22px;">
+                US
+            </div>
+            <div class="fw-bold" id="prev-nombre">Usuario nuevo</div>
+            <div class="text-muted small mb-3" id="prev-username">@usuario</div>
+            <div class="d-flex justify-content-center gap-2">
+                <span class="sgr-pill neutro" id="prev-rol">Rol</span>
+                <span class="sgr-pill libre" id="prev-estado">Activo</span>
+            </div>
+        </div>
+
+        <div class="sgr-card p-4">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="sgr-kpi-icon" style="width:36px;height:36px;"><i class="bi bi-shield-check"></i></span>
+                <div>
+                    <h3 class="h6 fw-bold mb-0" id="perm-titulo">Permisos del rol</h3>
+                    <div class="text-muted" style="font-size:11px;">Accesos asignados automáticamente</div>
+                </div>
+            </div>
+            <ul id="perm-lista" class="list-unstyled small d-grid gap-2 mb-0"></ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+  const PERMISOS = {
+    {% for rol_key, items in permisos_mapa.items %}
+      "{{ rol_key|escapejs }}": [
+        {% for txt, ok in items %}
+          { "texto": "{{ txt|escapejs }}", "ok": {% if ok %}true{% else %}false{% endif %} }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ]{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  const inpNom = document.getElementById("{{ form.nombres.id_for_label }}");
+  const inpApe = document.getElementById("{{ form.apellidos.id_for_label }}");
+  const inpUser = document.getElementById("{{ form.username.id_for_label }}");
+  const selRol = document.getElementById("{{ form.rol_id.id_for_label }}");
+  const chkAct = document.getElementById("{{ form.activo.id_for_label }}");
+
+  function actualizarPreview() {
+    const n = (inpNom ? inpNom.value : "").trim();
+    const a = (inpApe ? inpApe.value : "").trim();
+    const u = (inpUser ? inpUser.value : "").trim();
+    const ini = (n && a) ? (n[0] + a[0]).toUpperCase() : (n ? n.slice(0, 2).toUpperCase() : (u || "US").slice(0, 2).toUpperCase());
+
+    document.getElementById("prev-iniciales").textContent = ini;
+    document.getElementById("prev-nombre").textContent = (n + " " + a).trim() || "Usuario nuevo";
+    document.getElementById("prev-username").textContent = "@" + (u || "usuario");
+
+    const opt = selRol && selRol.options[selRol.selectedIndex];
+    const rolLabel = opt ? opt.text : "Rol";
+    const rolKey = rolLabel.toLowerCase();
+    document.getElementById("prev-rol").textContent = rolLabel;
+    document.getElementById("perm-titulo").textContent = "Permisos del rol " + rolLabel;
+
+    const act = chkAct ? chkAct.checked : true;
+    const estEl = document.getElementById("prev-estado");
+    estEl.textContent = act ? "Activo" : "Inactivo";
+    estEl.className = "sgr-pill " + (act ? "libre" : "neutro");
+
+    const lista = PERMISOS[rolKey] || [];
+    const ul = document.getElementById("perm-lista");
+    ul.innerHTML = "";
+    lista.forEach(function (it) {
+      const li = document.createElement("li");
+      li.className = "d-flex align-items-center gap-2";
+      li.innerHTML = it.ok
+        ? '<i class="bi bi-check-circle-fill text-success"></i><span></span>'
+        : '<i class="bi bi-slash-circle text-muted"></i><span class="text-muted"></span>';
+      li.querySelector("span").textContent = it.texto;
+      ul.appendChild(li);
+    });
+  }
+
+  [inpNom, inpApe, inpUser].forEach(function (el) {
+    if (el) el.addEventListener("input", actualizarPreview);
+  });
+  if (selRol) selRol.addEventListener("change", actualizarPreview);
+  if (chkAct) chkAct.addEventListener("change", actualizarPreview);
+  actualizarPreview();
+})();
+</script>
+{% endblock %}

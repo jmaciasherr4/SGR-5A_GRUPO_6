@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+
+{% block title %}Pantalla de Cocina - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Operación en vivo</div>
+        <h1 class="h3 fw-bold mb-1">Pantalla de Cocina</h1>
+        <p class="text-muted small mb-0">
+            Se actualiza automáticamente cada 3 segundos desde <code>vw_pedidos_cocina</code> (alerta demora: &gt; {{ minutos_alerta }} min).
+        </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span id="badge-sync" class="sgr-pill libre">
+            <i class="bi bi-circle-fill" style="font-size:8px;"></i>
+            Sincronizado · <span id="sync-hora">{{ timestamp }}</span>
+        </span>
+        <button type="button" id="btn-pausar-sync" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-pause-fill"></i>
+            <span>Pausar</span>
+        </button>
+    </div>
+</div>
+
+<div id="alerta-cocina" class="alert alert-danger rounded-4 d-none mb-4" role="alert"></div>
+
+<!-- Tablero Kanban: Pendiente / En preparación / Listo (12_cocina.png) -->
+<div class="row g-4 align-items-start">
+    <div class="col-12 col-lg-4">
+        <section class="sgr-card p-3">
+            <div class="d-flex justify-content-between align-items-center px-2 pb-3 border-bottom mb-3">
+                <span class="fw-bold"><i class="bi bi-hourglass-split text-warning me-2"></i>Pendiente</span>
+                <span id="cnt-pendiente" class="badge rounded-pill bg-warning text-dark">{{ pendientes|length }}</span>
+            </div>
+            <div id="col-pendiente" class="d-grid gap-3"></div>
+        </section>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <section class="sgr-card p-3">
+            <div class="d-flex justify-content-between align-items-center px-2 pb-3 border-bottom mb-3">
+                <span class="fw-bold"><i class="bi bi-fire text-primary me-2"></i>En preparación</span>
+                <span id="cnt-en_preparacion" class="badge rounded-pill bg-primary">{{ en_preparacion|length }}</span>
+            </div>
+            <div id="col-en_preparacion" class="d-grid gap-3"></div>
+        </section>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <section class="sgr-card p-3">
+            <div class="d-flex justify-content-between align-items-center px-2 pb-3 border-bottom mb-3">
+                <span class="fw-bold"><i class="bi bi-bell text-success me-2"></i>Listo</span>
+                <span id="cnt-listo" class="badge rounded-pill bg-success">{{ listos|length }}</span>
+            </div>
+            <div id="col-listo" class="d-grid gap-3"></div>
+        </section>
+    </div>
+</div>
+
+<!-- Token CSRF disponible para peticiones fetch POST -->
+<form id="form-csrf-cocina" class="d-none">{% csrf_token %}</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+
+  const INICIAL = {
+    pendientes: {{ pendientes|length }},
+    datos: {
+      pendientes: [{% for p in pendientes %}{"id":{{ p.id }},"estado":"{{ p.estado|escapejs }}","tipo":"{{ p.tipo|escapejs }}","mesa":{% if p.mesa %}{{ p.mesa }}{% else %}null{% endif %},"items_texto":"{{ p.items_texto|escapejs }}","minutos_espera":{{ p.minutos_espera }},"demorado":{% if p.demorado %}true{% else %}false{% endif %}}{% if not forloop.last %},{% endif %}{% endfor %}],
+      en_preparacion: [{% for p in en_preparacion %}{"id":{{ p.id }},"estado":"{{ p.estado|escapejs }}","tipo":"{{ p.tipo|escapejs }}","mesa":{% if p.mesa %}{{ p.mesa }}{% else %}null{% endif %},"items_texto":"{{ p.items_texto|escapejs }}","minutos_espera":{{ p.minutos_espera }},"demorado":{% if p.demorado %}true{% else %}false{% endif %}}{% if not forloop.last %},{% endif %}{% endfor %}],
+      listos: [{% for p in listos %}{"id":{{ p.id }},"estado":"{{ p.estado|escapejs }}","tipo":"{{ p.tipo|escapejs }}","mesa":{% if p.mesa %}{{ p.mesa }}{% else %}null{% endif %},"items_texto":"{{ p.items_texto|escapejs }}","minutos_espera":{{ p.minutos_espera }},"demorado":false}{% if not forloop.last %},{% endif %}{% endfor %}],
+      puede_cocinar: {% if puede_cocinar %}true{% else %}false{% endif %},
+      puede_entregar: {% if puede_entregar %}true{% else %}false{% endif %}
+    }
+  };
+
+  let pausado = false;
+  let actualizandoEstado = false;
+
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function obtenerCookie(nombre) {
+    const cookies = document.cookie ? document.cookie.split(";") : [];
+    for (let i = 0; i < cookies.length; i++) {
+      const parte = cookies[i].trim();
+      if (parte.startsWith(nombre + "=")) {
+        return decodeURIComponent(parte.substring(nombre.length + 1));
+      }
+    }
+    return "";
+  }
+
+  function obtenerCsrf() {
+    // {% csrf_token %} genera un input con name="csrfmiddlewaretoken"
+    const inp = document.querySelector("#form-csrf-cocina input[name='csrfmiddlewaretoken']");
+    if (inp && inp.value) {
+      return inp.value;
+    }
+    return obtenerCookie("csrftoken");
+  }
+
+  function renderTarjeta(p, columna, permisos) {
+    const borde = p.demorado ? "border-danger border-2 shadow-sm" : "border";
+    const badgeDemora = p.demorado
+      ? '<span class="d-inline-block text-danger fw-bold ms-2" style="font-size:10px;letter-spacing:0.06em;">DEMORADO</span>'
+      : "";
+    const tiempoPill = p.demorado
+      ? '<span class="sgr-pill ocupada" style="font-size:11px;padding:3px 9px;"><i class="bi bi-clock"></i> ' + p.minutos_espera + " min</span>"
+      : '<span class="small text-muted"><i class="bi bi-clock me-1"></i>' + p.minutos_espera + " min</span>";
+    const destino = p.tipo === "mesa" && p.mesa
+      ? '<i class="bi bi-shop me-1"></i>Mesa ' + String(p.mesa).padStart(2, "0")
+      : '<i class="bi bi-bag me-1"></i>Para llevar';
+
+    const itemsArr = (p.items_texto || "").split(", ").filter(Boolean);
+    const listaHtml = itemsArr.length
+      ? '<ul class="list-unstyled small mb-3 d-grid gap-1">' +
+        itemsArr.map(function (it) { return "<li>• " + esc(it) + "</li>"; }).join("") +
+        "</ul>"
+      : '<p class="text-muted small mb-3">Sin platos.</p>';
+
+    let btnHtml = "";
+    if (columna === "pendiente" && permisos.puede_cocinar) {
+      btnHtml = '<button type="button" class="btn btn-sgr-primario w-100 btn-avanzar-cocina" data-id="' + p.id + '">Preparar →</button>';
+    } else if (columna === "en_preparacion" && permisos.puede_cocinar) {
+      btnHtml = '<button type="button" class="btn btn-sgr-primario w-100 btn-avanzar-cocina" data-id="' + p.id + '">Marcar listo →</button>';
+    } else if (columna === "listo" && permisos.puede_entregar) {
+      btnHtml = '<button type="button" class="btn btn-sgr-primario w-100 btn-avanzar-cocina" data-id="' + p.id + '">Entregar →</button>';
+    } else if (columna === "listo") {
+      btnHtml = '<div class="text-center text-muted small pt-1">Listo para entrega por mesero</div>';
+    }
+
+    return (
+      '<article class="rounded-4 bg-white p-3 ' + borde + '">' +
+      '  <div class="d-flex justify-content-between align-items-center mb-2">' +
+      '    <div><strong>#' + p.id + "</strong>" + badgeDemora + "</div>" +
+           tiempoPill +
+      "  </div>" +
+      '  <div class="small text-muted fw-semibold mb-2">' + destino + "</div>" +
+         listaHtml +
+         btnHtml +
+      "</article>"
+    );
+  }
+
+  function renderTablero(data) {
+    const permisos = {
+      puede_cocinar: !!data.puede_cocinar,
+      puede_entregar: !!data.puede_entregar
+    };
+    const mapa = [
+      ["pendiente", data.pendientes || []],
+      ["en_preparacion", data.en_preparacion || []],
+      ["listo", data.listos || []]
+    ];
+
+    mapa.forEach(function (par) {
+      const col = par[0];
+      const lista = par[1];
+      document.getElementById("cnt-" + col).textContent = lista.length;
+      const cont = document.getElementById("col-" + col);
+      cont.innerHTML = lista.length
+        ? lista.map(function (p) { return renderTarjeta(p, col, permisos); }).join("")
+        : '<div class="text-center text-muted small py-4">Sin pedidos en esta columna.</div>';
+    });
+  }
+
+  function mostrarError(msg) {
+    const el = document.getElementById("alerta-cocina");
+    el.textContent = msg;
+    el.classList.remove("d-none");
+  }
+
+  function ocultarError() {
+    document.getElementById("alerta-cocina").classList.add("d-none");
+  }
+
+  function interpretarRespuestaJson(r) {
+    const tipo = (r.headers.get("content-type") || "").toLowerCase();
+    if (r.redirected && r.url && r.url.indexOf("/login") !== -1) {
+      return Promise.resolve({
+        status: 401,
+        ok: false,
+        data: {
+          ok: false,
+          codigo: "sesion_expirada",
+          error: "Tu sesión ha expirado. Inicia sesión nuevamente."
+        }
+      });
+    }
+    if (tipo.indexOf("application/json") !== -1) {
+      return r.json()
+        .then(function (d) {
+          return { status: r.status, ok: r.ok, data: d || {} };
+        })
+        .catch(function () {
+          return {
+            status: r.status,
+            ok: false,
+            data: {
+              ok: false,
+              codigo: "respuesta_invalida",
+              error: "La respuesta JSON del servidor está incompleta (HTTP " + r.status + ")."
+            }
+          };
+        });
+    }
+    return r.text().then(function () {
+      let codigo = "error_http";
+      let msg = "El servidor respondió con un error inesperado (HTTP " + r.status + ").";
+      if (r.status === 401) {
+        codigo = "sesion_expirada";
+        msg = "Tu sesión ha expirado. Recarga la página e inicia sesión nuevamente.";
+      } else if (r.status === 403) {
+        codigo = "permiso_o_csrf";
+        msg = "Acceso denegado o token de seguridad CSRF inválido. Recarga la página e intenta nuevamente.";
+      } else if (r.status === 404) {
+        codigo = "no_encontrado";
+        msg = "El pedido solicitado no existe o no se encontró la ruta.";
+      } else if (r.status >= 500) {
+        codigo = "error_servidor";
+        msg = "Error interno del servidor al procesar la solicitud (HTTP " + r.status + ").";
+      }
+      return { status: r.status, ok: false, data: { ok: false, codigo: codigo, error: msg } };
+    });
+  }
+
+  function mensajeErrorRespuesta(res) {
+    const d = res.data || {};
+    if (d.error) return d.error;
+    if (res.status === 401) return "Tu sesión ha expirado. Inicia sesión nuevamente.";
+    if (res.status === 403) return "No tienes permisos o el token CSRF es inválido.";
+    if (res.status === 404) return "Pedido no encontrado.";
+    if (res.status === 400) return "No se pudo realizar la transición solicitada.";
+    if (res.status >= 500) return "Error interno del servidor.";
+    return "No se pudo actualizar el estado del pedido (HTTP " + res.status + ").";
+  }
+
+  function refrescar() {
+    if (actualizandoEstado) return;
+    fetch("{% url 'cocina_json' %}", {
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest" }
+    })
+      .then(interpretarRespuestaJson)
+      .then(function (res) {
+        if (actualizandoEstado) return;
+        const data = res.data;
+        if (res.ok && data && data.ok) {
+          renderTablero(data);
+          document.getElementById("sync-hora").textContent = data.timestamp || "";
+          document.getElementById("badge-sync").className = "sgr-pill libre";
+        } else {
+          document.getElementById("badge-sync").className = "sgr-pill ocupada";
+          if (res.status === 401 || res.status === 403) {
+            mostrarError(mensajeErrorRespuesta(res));
+          }
+        }
+      })
+      .catch(function () {
+        document.getElementById("badge-sync").className = "sgr-pill ocupada";
+      });
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".btn-avanzar-cocina");
+    if (!btn || actualizandoEstado) return;
+    const pid = btn.getAttribute("data-id");
+    if (!pid) return;
+
+    const csrfToken = obtenerCsrf();
+    if (!csrfToken) {
+      mostrarError("No se encontró el token de seguridad CSRF. Recarga la página e intenta nuevamente.");
+      return;
+    }
+
+    const textoOriginal = btn.textContent;
+    ocultarError();
+    actualizandoEstado = true;
+    btn.disabled = true;
+    btn.textContent = "Procesando…";
+
+    const fd = new FormData();
+    fd.append("csrfmiddlewaretoken", csrfToken);
+
+    fetch("/cocina/" + encodeURIComponent(pid) + "/avanzar/", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        "X-CSRFToken": csrfToken
+      },
+      body: fd
+    })
+      .then(interpretarRespuestaJson)
+      .then(function (res) {
+        actualizandoEstado = false;
+        if (!res.ok || !res.data || !res.data.ok) {
+          mostrarError(mensajeErrorRespuesta(res));
+          btn.disabled = false;
+          btn.textContent = textoOriginal;
+          return;
+        }
+        refrescar();
+      })
+      .catch(function () {
+        actualizandoEstado = false;
+        mostrarError("Error de conexión con el servidor. Verifica que la aplicación esté disponible.");
+        btn.disabled = false;
+        btn.textContent = textoOriginal;
+      });
+  });
+
+  document.getElementById("btn-pausar-sync").addEventListener("click", function () {
+    pausado = !pausado;
+    this.innerHTML = pausado
+      ? '<i class="bi bi-play-fill"></i><span>Reanudar</span>'
+      : '<i class="bi bi-pause-fill"></i><span>Pausar</span>';
+  });
+
+  renderTablero(INICIAL.datos);
+  setInterval(function () {
+    if (!pausado && !actualizandoEstado) refrescar();
+  }, 3000);
+})();
+</script>
+{% endblock %}

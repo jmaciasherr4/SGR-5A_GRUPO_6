@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificación del Sistema (/salud/) - Restaurante Django</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 980px;">
+    <header class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-4 border-bottom">
+        <div>
+            <h1 class="h4 fw-bold mb-1">
+                <i class="bi bi-heart-pulse text-primary me-2"></i>Verificación del Sistema (/salud/)
+            </h1>
+            <p class="text-muted small mb-0">Fase 0 — Django 6.1 + PostgreSQL 16 (solo entorno de desarrollo)</p>
+        </div>
+        <span class="badge bg-dark px-3 py-2">
+            {{ db_host }}:{{ db_port }} / {{ db_name }}
+        </span>
+    </header>
+
+    {% if not db_ok %}
+        <div class="alert alert-danger shadow-sm" role="alert">
+            <h2 class="h5 fw-bold mb-1"><i class="bi bi-x-circle me-2"></i>Error de conexión</h2>
+            <p class="mb-0">{{ error_mensaje }}</p>
+        </div>
+    {% else %}
+        {% if faltantes %}
+            <div class="alert alert-warning shadow-sm" role="alert">
+                <h2 class="h6 fw-bold mb-2"><i class="bi bi-exclamation-triangle me-2"></i>Faltan elementos en la base de datos</h2>
+                <ul class="mb-0 small">
+                    {% for item in faltantes %}
+                        <li>{{ item }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% else %}
+            <div class="alert alert-success shadow-sm d-flex align-items-center gap-3" role="alert">
+                <i class="bi bi-check-circle-fill fs-3"></i>
+                <div>
+                    <div class="fw-bold">Base de datos verificada correctamente</div>
+                    <div class="small">Conexión activa y los 50 elementos programables más las tablas de configuración están completos.</div>
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Versión de PostgreSQL -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 fw-bold">
+                <i class="bi bi-database me-2 text-primary"></i>Motor PostgreSQL (SELECT version())
+            </div>
+            <div class="card-body">
+                <code class="text-dark">{{ pg_version }}</code>
+            </div>
+        </div>
+
+        <!-- Conteo de tablas operativas y configuración -->
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body text-center">
+                        <div class="text-muted small">Platos registrados</div>
+                        <div class="display-6 fw-bold text-primary">{{ conteo_platos }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body text-center">
+                        <div class="text-muted small">Pedidos totales</div>
+                        <div class="display-6 fw-bold text-primary">{{ conteo_pedidos }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body text-center">
+                        <div class="text-muted small">Facturas emitidas</div>
+                        <div class="display-6 fw-bold text-primary">{{ conteo_facturas }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tablas de configuración -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 fw-bold">
+                <i class="bi bi-sliders me-2 text-primary"></i>Tablas de configuración del sistema
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Tabla</th>
+                                <th class="text-center">Estado</th>
+                                <th class="text-end">Filas registradas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>configuracion</code></td>
+                                <td class="text-center">
+                                    {% if existe_configuracion %}
+                                        <span class="badge bg-success">Existe</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">No existe</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-semibold">{{ conteo_configuracion }}</td>
+                            </tr>
+                            <tr>
+                                <td><code>landing_modulo</code></td>
+                                <td class="text-center">
+                                    {% if existe_landing_modulo %}
+                                        <span class="badge bg-success">Existe</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">No existe</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-semibold">{{ conteo_landing_modulo }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conteo de elementos programables -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 fw-bold">
+                <i class="bi bi-cpu me-2 text-primary"></i>Elementos programables instalados en PostgreSQL
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Categoría</th>
+                                <th>Fuente en catálogo</th>
+                                <th class="text-center">Esperados</th>
+                                <th class="text-center">Encontrados</th>
+                                <th class="text-center">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Funciones (<code>fn_*</code>)</td>
+                                <td><code>pg_proc</code></td>
+                                <td class="text-center">10</td>
+                                <td class="text-center fw-bold">{{ programables.fn }}</td>
+                                <td class="text-center">
+                                    <span class="badge {% if programables.fn == 10 %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                        {% if programables.fn == 10 %}OK{% else %}Incompleto{% endif %}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Cursores (<code>cur_*</code>)</td>
+                                <td><code>pg_proc</code></td>
+                                <td class="text-center">10</td>
+                                <td class="text-center fw-bold">{{ programables.cur }}</td>
+                                <td class="text-center">
+                                    <span class="badge {% if programables.cur == 10 %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                        {% if programables.cur == 10 %}OK{% else %}Incompleto{% endif %}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Procedimientos (<code>sp_*</code>)</td>
+                                <td><code>pg_proc</code></td>
+                                <td class="text-center">10</td>
+                                <td class="text-center fw-bold">{{ programables.sp }}</td>
+                                <td class="text-center">
+                                    <span class="badge {% if programables.sp == 10 %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                        {% if programables.sp == 10 %}OK{% else %}Incompleto{% endif %}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Vistas (<code>vw_*</code>)</td>
+                                <td><code>information_schema.views</code></td>
+                                <td class="text-center">10</td>
+                                <td class="text-center fw-bold">{{ programables.vw }}</td>
+                                <td class="text-center">
+                                    <span class="badge {% if programables.vw == 10 %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                        {% if programables.vw == 10 %}OK{% else %}Incompleto{% endif %}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Disparadores (<code>trg_*</code>)</td>
+                                <td><code>pg_trigger (NOT tgisinternal)</code></td>
+                                <td class="text-center">10</td>
+                                <td class="text-center fw-bold">{{ programables.trg_habilitados }} / {{ programables.trg_total }} habilitados</td>
+                                <td class="text-center">
+                                    <span class="badge {% if programables.trg_total == 10 and programables.trg_habilitados == 10 %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                        {% if programables.trg_total == 10 and programables.trg_habilitados == 10 %}OK{% else %}Revisar{% endif %}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detalle de disparadores -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 fw-bold">
+                <i class="bi bi-lightning-charge me-2 text-primary"></i>Estado de disparadores (<code>pg_trigger</code>)
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Disparador</th>
+                                <th>Tabla</th>
+                                <th class="text-center">Estado (tgenabled)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in disparadores %}
+                                <tr>
+                                    <td><code>{{ d.nombre }}</code></td>
+                                    <td><code>{{ d.tabla }}</code></td>
+                                    <td class="text-center">
+                                        {% if d.habilitado %}
+                                            <span class="badge bg-success">Habilitado ({{ d.estado }})</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Deshabilitado ({{ d.estado }})</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-3">No se encontraron disparadores.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+</body>
+</html>

@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block title %}Usuarios - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Administración</div>
+        <h1 class="h3 fw-bold mb-1">Usuarios</h1>
+        <p class="text-muted small mb-0">Gestión de cuentas, roles y estado de acceso.</p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <form action="{% url 'usuarios_lista' %}" method="GET" class="d-flex gap-2 align-items-center flex-wrap">
+            {% if rol_filtro %}
+                <input type="hidden" name="rol" value="{{ rol_filtro }}">
+            {% endif %}
+            <div class="position-relative">
+                <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left:12px;"></i>
+                <input type="search"
+                       name="q"
+                       value="{{ busqueda }}"
+                       placeholder="Buscar por nombre o usuario…"
+                       class="form-control"
+                       style="padding-left:36px;min-width:220px;">
+            </div>
+            <button type="submit" class="btn btn-sgr-secundario px-3">Buscar</button>
+            {% if busqueda %}
+                <a href="{% url 'usuarios_lista' %}{% if rol_filtro %}?rol={{ rol_filtro }}{% endif %}" class="btn btn-sgr-secundario px-3" title="Limpiar búsqueda">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            {% endif %}
+        </form>
+
+        <a href="{% url 'usuarios_crear' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-plus-lg"></i>
+            <span>Nuevo usuario</span>
+        </a>
+    </div>
+</div>
+
+<!-- Tarjetas de resumen (03_usuarios.png) -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon lila"><i class="bi bi-people"></i></div>
+            <div>
+                <div class="small text-muted">Total de usuarios</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ resumen.total }}</span>
+                    <span class="small text-muted">Personal registrado</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon verde"><i class="bi bi-person-check"></i></div>
+            <div>
+                <div class="small text-muted">Activos</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ resumen.activos }}</span>
+                    <span class="small text-muted">Con acceso</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon rojo"><i class="bi bi-person-x"></i></div>
+            <div>
+                <div class="small text-muted">Inactivos</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ resumen.inactivos }}</span>
+                    <span class="small text-muted">Sin acceso</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon amarillo"><i class="bi bi-shield-check"></i></div>
+            <div>
+                <div class="small text-muted">Roles</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ resumen.roles }}</span>
+                    <span class="small text-muted">Perfiles definidos</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de personal del restaurante -->
+<div class="sgr-card overflow-hidden">
+    <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">Personal del restaurante</h2>
+            <div class="text-muted small">Administra permisos, contraseñas y acceso de cada integrante</div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'usuarios_lista' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}"
+               class="btn {% if not rol_filtro %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">
+                Todos
+            </a>
+            {% for r in roles %}
+                <a href="{% url 'usuarios_lista' %}?rol={{ r.nombre }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+                   class="btn {% if rol_filtro == r.nombre %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">
+                    {{ r.nombre|capfirst }}
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead style="background:var(--sgr-fondo);">
+                <tr class="text-muted text-uppercase" style="font-size:11px;letter-spacing:0.05em;">
+                    <th class="ps-4 py-3">Nombres y apellidos / Usuario</th>
+                    <th class="py-3">Documento</th>
+                    <th class="py-3">Rol</th>
+                    <th class="py-3">Estado</th>
+                    <th class="py-3">Creado en</th>
+                    <th class="pe-4 py-3 text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in usuarios %}
+                    <tr>
+                        <td class="ps-4 py-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold"
+                                      style="width:38px;height:38px;background:#eceff7;color:var(--sgr-primario);font-size:12px;flex-shrink:0;">
+                                    {{ u.iniciales }}
+                                </span>
+                                <div>
+                                    <div class="fw-semibold">
+                                        {{ u.nombre_completo }}
+                                        {% if u.es_actual %}
+                                            <span class="badge bg-light text-dark border ms-1" style="font-size:10px;">Tú</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="text-muted small">@{{ u.username }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="font-monospace small text-muted">{{ u.documento }}</td>
+                        <td>
+                            {% if u.rol_nombre == 'administrador' %}
+                                <span class="sgr-pill" style="background:#ece7f7;color:var(--sgr-oscuro);">{{ u.rol_etiqueta }}</span>
+                            {% elif u.rol_nombre == 'cajero' %}
+                                <span class="sgr-pill" style="background:var(--sgr-teal-bg);color:var(--sgr-teal);">{{ u.rol_etiqueta }}</span>
+                            {% elif u.rol_nombre == 'cocinero' %}
+                                <span class="sgr-pill reservada">{{ u.rol_etiqueta }}</span>
+                            {% else %}
+                                <span class="sgr-pill neutro">{{ u.rol_etiqueta }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if u.activo %}
+                                <span class="sgr-pill libre">Activo</span>
+                            {% else %}
+                                <span class="sgr-pill neutro">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ u.creado_en|date:"d/m/Y" }}</td>
+                        <td class="pe-4 text-end">
+                            <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+                                <a href="{% url 'usuarios_editar' u.id %}"
+                                   class="btn btn-sgr-secundario d-inline-flex align-items-center gap-1 px-3"
+                                   title="Editar usuario y contraseña"
+                                   aria-label="Editar a {{ u.username }}">
+                                    <i class="bi bi-pencil"></i>
+                                    <span class="d-none d-xl-inline">Editar</span>
+                                </a>
+
+                                {% if not u.es_actual %}
+                                    <form action="{% url 'usuarios_estado' u.id %}" method="POST" class="d-inline m-0">
+                                        {% csrf_token %}
+                                        <button type="submit"
+                                                class="btn btn-sgr-secundario d-inline-flex align-items-center gap-1 px-3"
+                                                title="{% if u.activo %}Desactivar acceso{% else %}Reactivar acceso{% endif %}"
+                                                aria-label="{% if u.activo %}Desactivar a {{ u.username }}{% else %}Activar a {{ u.username }}{% endif %}">
+                                            <i class="bi {% if u.activo %}bi-person-dash text-warning{% else %}bi-person-check text-success{% endif %}"></i>
+                                            <span class="d-none d-xl-inline">{% if u.activo %}Desactivar{% else %}Activar{% endif %}</span>
+                                        </button>
+                                    </form>
+
+                                    <form action="{% url 'usuarios_eliminar' u.id %}" method="POST" class="d-inline m-0"
+                                          onsubmit="return confirm('¿Intentar eliminar a @{{ u.username|escapejs }}? Si tiene historial en pedidos, facturas o configuración no se eliminará.');">
+                                        {% csrf_token %}
+                                        <button type="submit"
+                                                class="btn btn-sgr-danger-soft d-inline-flex align-items-center justify-content-center px-3"
+                                                title="Eliminar si no tiene historial"
+                                                aria-label="Eliminar a {{ u.username }}">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            No se encontraron usuarios con ese criterio.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-4 py-3 border-top d-flex justify-content-between text-muted small">
+        <span>Mostrando {{ usuarios|length }} de {{ resumen.total }} usuarios</span>
+        <span>Cuentas con cifrado bcrypt</span>
+    </div>
+</div>
+{% endblock %}

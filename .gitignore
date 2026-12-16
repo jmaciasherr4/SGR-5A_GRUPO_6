@@ -1,20 +1,30 @@
-# Variables de entorno
+# Variables de entorno reales (nunca publicar)
 .env
+**/.env
+!.env.example
+!**/.env.example
 
-# Logs
-storage/logs/*.log
-!storage/logs/.gitkeep
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.sqlite3
 
-# IDEs y editores
+# Generado en ejecución
+django_app/media/
+logs/
+*.log
+
+# Respaldos y referencias locales
+backups/
+referencias/
+tests/temp/
+
+# Editores y sistema operativo
 .vscode/
 .idea/
-*.sublime-project
-*.sublime-workspace
-
-# Sistema operativo
 Thumbs.db
 Desktop.ini
 .DS_Store
-
-# Datos temporales de pruebas
-tests/temp/

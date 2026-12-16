@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Facturación - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Caja y cobros</div>
+        <h1 class="h3 fw-bold mb-1">Facturación</h1>
+        <p class="text-muted small mb-0">Pedidos entregados pendientes desde <code>cur_pedidos_sin_factura()</code> y emisión con <code>sp_generar_factura</code>.</p>
+    </div>
+</div>
+
+<!-- Tarjetas KPI de Caja -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon amarillo"><i class="bi bi-hourglass-bottom"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Pendientes de cobro</div>
+                <div class="fs-4 fw-bold">{{ pendientes_cobro|length }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon rojo"><i class="bi bi-cash-stack"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Acumulado por cobrar</div>
+                <div class="fs-4 fw-bold font-monospace">${{ total_pendiente|floatformat:2 }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon verde"><i class="bi bi-currency-dollar"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Facturado hoy</div>
+                <div class="fs-4 fw-bold font-monospace">${{ ventas_hoy|floatformat:2 }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pedidos entregados sin factura -->
+<div class="sgr-card overflow-hidden mb-4">
+    <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="h6 fw-bold mb-0">Pedidos entregados pendientes de factura</h2>
+            <div class="text-muted" style="font-size:11px;">IVA configurado: {{ iva_porcentaje }}%</div>
+        </div>
+        <span class="sgr-pill reservada">{{ pendientes_cobro|length }} pendiente(s)</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead style="background:var(--sgr-fondo);">
+                <tr class="text-muted text-uppercase" style="font-size:11px;">
+                    <th class="ps-4 py-3">Pedido</th>
+                    <th class="py-3">Tipo / Mesa</th>
+                    <th class="py-3">Horas sin facturar</th>
+                    <th class="py-3 text-end">Total</th>
+                    <th class="py-3 text-end">Acumulado</th>
+                    <th class="pe-4 py-3 text-end">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in pendientes_cobro %}
+                    <tr>
+                        <td class="ps-4 fw-bold">#{{ item.pedido_id }}</td>
+                        <td>
+                            {% if item.tipo == 'mesa' and item.mesa %}
+                                Mesa {{ item.mesa|stringformat:"02d" }}
+                            {% else %}
+                                Para llevar
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ item.horas_sin_facturar }} h</td>
+                        <td class="text-end fw-bold font-monospace">${{ item.total|floatformat:2 }}</td>
+                        <td class="text-end text-muted font-monospace small">${{ item.acumulado_pendiente|floatformat:2 }}</td>
+                        <td class="pe-4 text-end">
+                            <a href="{% url 'facturacion_cobrar' item.pedido_id %}" class="btn btn-sgr-primario btn-sm px-3 d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-cash-coin"></i>
+                                <span>Facturar</span>
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            <i class="bi bi-check2-all text-success fs-4 d-block mb-1"></i>
+                            No hay pedidos entregados pendientes de facturar.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Listado reciente de facturas emitidas (vw_facturacion_detallada) -->
+<div class="sgr-card overflow-hidden">
+    <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="h6 fw-bold mb-0">Facturas emitidas recientes</h2>
+            <div class="text-muted" style="font-size:11px;">Fuente: vista <code>vw_facturacion_detallada</code> (hora de Guayaquil)</div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead style="background:var(--sgr-fondo);">
+                <tr class="text-muted text-uppercase" style="font-size:11px;">
+                    <th class="ps-4 py-3">Factura</th>
+                    <th class="py-3">Fecha y hora</th>
+                    <th class="py-3">Pedido</th>
+                    <th class="py-3">Destino</th>
+                    <th class="py-3">Cajero</th>
+                    <th class="py-3">Forma de pago</th>
+                    <th class="py-3 text-end">Total</th>
+                    <th class="pe-4 py-3 text-end">Ver</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in facturas_recientes %}
+                    <tr>
+                        <td class="ps-4 fw-bold">#{{ f.factura }}</td>
+                        <td class="small text-muted">{{ f.emitida_local|date:"d/m/Y H:i" }}</td>
+                        <td class="small">#{{ f.pedido }}</td>
+                        <td class="small">
+                            {% if f.tipo == 'mesa' and f.mesa %}Mesa {{ f.mesa|stringformat:"02d" }}{% else %}Para llevar{% endif %}
+                        </td>
+                        <td class="small">{{ f.cajero }}</td>
+                        <td><span class="sgr-pill neutro text-capitalize">{{ f.forma_pago }}</span></td>
+                        <td class="text-end fw-bold font-monospace">${{ f.total|floatformat:2 }}</td>
+                        <td class="pe-4 text-end">
+                            <a href="{% url 'facturacion_detalle' f.factura %}" class="btn btn-sgr-secundario btn-sm px-3" title="Ver comprobante">
+                                <i class="bi bi-receipt"></i>
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">No hay facturas emitidas.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

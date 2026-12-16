@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Menú - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Catálogo</div>
+        <h1 class="h3 fw-bold mb-1">Menú</h1>
+        <p class="text-muted small mb-0">Platos, categorías y disponibilidad.</p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <form action="{% url 'menu_lista' %}" method="GET" class="d-flex gap-2 align-items-center">
+            {% if categoria_actual %}
+                <input type="hidden" name="categoria" value="{{ categoria_actual }}">
+            {% endif %}
+            {% if mostrar_inactivos %}
+                <input type="hidden" name="inactivos" value="1">
+            {% endif %}
+            <div class="position-relative">
+                <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left:12px;"></i>
+                <input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar plato…" class="form-control" style="padding-left:36px;">
+            </div>
+            <button type="submit" class="btn btn-sgr-secundario px-3">Buscar</button>
+        </form>
+
+        {% if es_admin %}
+            <a href="{% url 'menu_categorias' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-tags"></i>
+                <span>Categorías</span>
+            </a>
+            <a href="{% url 'menu_crear' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg"></i>
+                <span>Nuevo plato</span>
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Filtro por categoría + toggle mostrar desactivados (07_menu.png) -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'menu_lista' %}{% if mostrar_inactivos %}?inactivos=1{% endif %}"
+           class="btn rounded-pill px-3 d-inline-flex align-items-center gap-2 {% if not categoria_actual %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}"
+           style="font-size:13px;">
+            <span>Todos</span>
+            <span class="badge rounded-pill bg-dark bg-opacity-10 text-reset">{{ total_activos }}</span>
+        </a>
+        {% for cat in categorias %}
+            <a href="{% url 'menu_lista' %}?categoria={{ cat.id }}{% if mostrar_inactivos %}&inactivos=1{% endif %}"
+               class="btn rounded-pill px-3 {% if categoria_actual == cat.id %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}"
+               style="font-size:13px;">
+                {{ cat.nombre }}
+            </a>
+        {% endfor %}
+    </div>
+
+    {% if es_admin %}
+        <div>
+            {% if mostrar_inactivos %}
+                <a href="{% url 'menu_lista' %}{% if categoria_actual %}?categoria={{ categoria_actual }}{% endif %}"
+                   class="btn btn-sgr-secundario rounded-pill px-3 small">
+                    <i class="bi bi-toggle-on text-success me-1"></i>Mostrando desactivados
+                </a>
+            {% else %}
+                <a href="{% url 'menu_lista' %}?inactivos=1{% if categoria_actual %}&categoria={{ categoria_actual }}{% endif %}"
+                   class="btn btn-sgr-secundario rounded-pill px-3 small">
+                    <i class="bi bi-toggle-off text-muted me-1"></i>Mostrar desactivados
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<!-- Cuadrícula de platos (07_menu.png) -->
+<div class="row g-4">
+    {% for p in platos %}
+        <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+            <article class="sgr-card p-3 h-100 d-flex flex-column justify-content-between {% if not p.activo %}opacity-75{% endif %}">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="sgr-pill neutro" style="font-size:11px;">{{ p.categoria_nombre }}</span>
+                        {% if p.activo %}
+                            <span class="sgr-pill libre" style="font-size:11px;">Disponible</span>
+                        {% else %}
+                            <span class="sgr-pill ocupada" style="font-size:11px;">No disponible</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="py-2">
+                        <div class="sgr-plato-halo">
+                            {% if p.imagen_static %}
+                                <img src="{% static p.imagen_static %}" alt="{{ p.nombre }}" class="img-fluid">
+                            {% else %}
+                                <i class="bi bi-cup-hot fs-1" style="color:var(--sgr-primario);"></i>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <h2 class="h6 fw-bold mb-1 mt-2">{{ p.nombre }}</h2>
+                    <p class="text-muted small mb-3" style="min-height:36px;">
+                        {{ p.descripcion|default:"Plato de la casa." }}
+                    </p>
+                </div>
+
+                <div>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
+                        <span class="sgr-pill neutro fw-bold" style="color:var(--sgr-primario);font-size:13px;">${{ p.precio|floatformat:2 }}</span>
+
+                        {% if es_admin %}
+                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                                <a href="{% url 'menu_editar' p.id %}" class="btn btn-sgr-secundario btn-sm px-2 d-inline-flex align-items-center" title="Editar plato" aria-label="Editar {{ p.nombre }}">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form action="{% url 'menu_estado' p.id %}" method="POST" class="m-0">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            class="btn btn-sgr-secundario btn-sm px-2 d-inline-flex align-items-center gap-1"
+                                            style="font-size:12px;"
+                                            aria-label="{% if p.activo %}Desactivar plato {{ p.nombre }}{% else %}Activar plato {{ p.nombre }}{% endif %}"
+                                            title="{% if p.activo %}Desactivar plato{% else %}Activar plato{% endif %}">
+                                        {% if p.activo %}
+                                            <i class="bi bi-toggle-on text-success"></i>
+                                            <span>Desactivar</span>
+                                        {% else %}
+                                            <i class="bi bi-toggle-off text-muted"></i>
+                                            <span>Activar</span>
+                                        {% endif %}
+                                    </button>
+                                </form>
+                                <form action="{% url 'menu_eliminar' p.id %}" method="POST" class="m-0"
+                                      onsubmit="return confirm('¿Intentar eliminar {{ p.nombre|escapejs }}? Si tiene pedidos vinculados se sugerirá desactivarlo.');">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            class="btn btn-sgr-danger-soft btn-sm px-2 d-inline-flex align-items-center"
+                                            aria-label="Eliminar plato {{ p.nombre }}"
+                                            title="Eliminar plato">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </article>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="sgr-card p-5 text-center text-muted">
+                <i class="bi bi-journal-x fs-2 d-block mb-2"></i>
+                No se encontraron platos con los filtros seleccionados.
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

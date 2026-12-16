@@ -1,3 +1,6 @@
+> [!NOTE]
+> Este documento registra la etapa inicial del proyecto (versión PHP). La aplicación vigente es la de `django_app/`.
+
 # Registro de Decisiones de Arquitectura y Técnicas (ADR)
 
 Este documento registra las decisiones técnicas tomadas a lo largo del desarrollo del sistema de gestión de restaurante, documentando el contexto, la alternativa elegida y su justificación.
@@ -30,9 +33,9 @@ Este documento registra las decisiones técnicas tomadas a lo largo del desarrol
 
 ## 4. Hashing de Contraseñas y Compatibilidad `pgcrypto` con PHP
 - **Fecha:** Fase 0
-- **Decisión:** Generar las contraseñas en los scripts de inicialización SQL utilizando la función `crypt('admin123', gen_salt('bf', 10))` de la extensión `pgcrypto`.
-- **Motivo:** Produce hashes estándar de Blowfish (`$2a$10$...`) 100% interoperables con la función estándar `password_verify()` de PHP 8.2+.
-- **Credencial de desarrollo común:** Se asignó la contraseña `admin123` a todos los usuarios de prueba iniciales (`admin`, `mesero1`, `cajero1`, `cocinero1`) para facilitar la evaluación y reproducción rápida de pruebas.
+- **Decisión:** Generar las contraseñas en los scripts de inicialización SQL utilizando la función `crypt(..., gen_salt('bf', 10))` de la extensión `pgcrypto` en `database/02_datos_base.sql`.
+- **Motivo:** Produce hashes estándar de Blowfish (`$2a$10$...`) 100% interoperables con `password_verify()` de PHP 8.2+ y con `bcrypt.checkpw()` usado actualmente en `django_app/`.
+- **Credencial de desarrollo común:** Se asignó una clave de prueba inicial en `database/02_datos_base.sql` a todos los usuarios iniciales (`admin`, `mesero1`, `cajero1`, `cocinero1`) para facilitar la evaluación y reproducción rápida de pruebas en entorno local.
 
 ---
 
@@ -46,7 +49,7 @@ Este documento registra las decisiones técnicas tomadas a lo largo del desarrol
 ## 6. Generación Determinista de Datos Históricos
 - **Fecha:** Fase 0
 - **Decisión:** Emplear `setseed(0.42)` en el script `03_datos_historicos.sql` para generar 6 semanas de datos previos a `CURRENT_DATE`.
-- **Motivo:** Garantiza que cada vez que se reinicie la base de datos (`docker compose down -v`), los cálculos analíticos y las predicciones de la Fase 4 arrojen resultados reproducibles e idénticos en cualquier máquina.
+- **Motivo:** Garantiza que cada vez que se reinicie la base de datos (`docker compose down -v`), los cálculos analíticos y las predicciones arrojen resultados reproducibles e idénticos en cualquier máquina.
 
 ---
 
@@ -59,7 +62,7 @@ Este documento registra las decisiones técnicas tomadas a lo largo del desarrol
 
 ## 8. Protección Antifalsificación de Peticiones en Sitios Cruzados (CSRF)
 - **Fecha:** Fase 1
-- **Decisión:** Implementar verificación CSRF multinivel obligatoria en el backend: a nivel de enrutador central ([Router.php](file:///C:/Users/Usuario/.gemini/antigravity/scratch/restaurante/src/core/Router.php)), a nivel de controladores y en el validador de entradas, usando tokens criptográficos (`bin2hex(random_bytes(32))`) y comparación de tiempo constante (`hash_equals`).
+- **Decisión:** Implementar verificación CSRF multinivel obligatoria en el backend: a nivel de enrutador central (`src/core/Router.php`), a nivel de controladores y en el validador de entradas, usando tokens criptográficos (`bin2hex(random_bytes(32))`) y comparación de tiempo constante (`hash_equals`).
 - **Motivo:** Asegurar que ninguna petición POST pueda ejecutarse en el servidor si no contiene un token CSRF válido y evitar que manipulaciones en el DOM del navegador evadan la seguridad.
 
 ---

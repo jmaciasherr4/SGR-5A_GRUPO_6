@@ -1,3 +1,6 @@
+> [!NOTE]
+> Este documento registra la etapa inicial del proyecto (versión PHP). La aplicación vigente es la de `django_app/`.
+
 # Registro de Dificultades Técnicas y Soluciones
 
 Materia: **Administración de Bases de Datos (UTEQ)**  
@@ -13,7 +16,7 @@ Proyecto: **Sistema Web de Gestión de Restaurante**
 ### Dificultad 2: Compatibilidad de hashing entre `pgcrypto` y PHP
 - **Descripción:** Las contraseñas debían ser sembradas directamente en el script SQL para los usuarios iniciales y luego ser validadas en PHP con `password_verify()`.
 - **Impacto:** Si el formato del algoritmo o costo salino difiere, la autenticación fallaría.
-- **Solución implementada:** Se utilizó `crypt('clave', gen_salt('bf', 10))` en `database/02_datos_base.sql`, lo cual genera un hash compatible con el algoritmo Blowfish (`$2a$10$...`) reconocido nativamente por PHP.
+- **Solución implementada:** Se utilizó `crypt(..., gen_salt('bf', 10))` en `database/02_datos_base.sql`, lo cual genera un hash compatible con el algoritmo Blowfish (`$2a$10$...`) reconocido nativamente por PHP y por `bcrypt` en Python/Django.
 
 ### Dificultad 3: Mapeo de tipos booleanos en PostgreSQL con PDO no emulado
 - **Descripción:** Al usar `PDO::ATTR_EMULATE_PREPARES => false`, pasar valores booleanos `false` de PHP en arrays de parámetros asociativos de `$stmt->execute(['activo' => false])` se convertía en una cadena vacía `""`, produciendo el error de PostgreSQL `SQLSTATE[22P02]: invalid input syntax for type boolean: ""`.

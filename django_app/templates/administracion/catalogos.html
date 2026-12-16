@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}Catálogos administrativos - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Administración · Catálogos</div>
+        <h1 class="h3 fw-bold mb-1">Ingredientes, recetas y días especiales</h1>
+        <p class="text-muted small mb-0">Catálogos operativos vinculados a inventario, cocina y reportes.</p>
+    </div>
+
+    <a href="{% url 'configuracion_sistema' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+        <i class="bi bi-arrow-left"></i>
+        <span>Volver a Configuración</span>
+    </a>
+</div>
+
+<div class="sgr-card p-2 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'administracion_catalogos' %}?tab=ingredientes"
+           class="btn {% if tab == 'ingredientes' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-box-seam"></i>
+            <span>Ingredientes ({{ ingredientes|length }})</span>
+        </a>
+        <a href="{% url 'administracion_catalogos' %}?tab=recetas"
+           class="btn {% if tab == 'recetas' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-journal-check"></i>
+            <span>Recetas por plato ({{ recetas|length }})</span>
+        </a>
+        <a href="{% url 'administracion_catalogos' %}?tab=dias"
+           class="btn {% if tab == 'dias' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-calendar-event"></i>
+            <span>Días especiales ({{ dias_especiales|length }})</span>
+        </a>
+    </div>
+</div>
+
+{% if tab == 'ingredientes' %}
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            <div class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom">
+                    <h2 class="h6 fw-bold mb-0">Ingredientes registrados</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead style="background:var(--sgr-fondo);">
+                            <tr class="text-muted text-uppercase" style="font-size:11px;">
+                                <th class="ps-4 py-3">Ingrediente</th>
+                                <th class="py-3">Unidad</th>
+                                <th class="py-3 text-end">Stock actual</th>
+                                <th class="py-3 text-end">Stock mínimo</th>
+                                <th class="pe-4 py-3 text-end">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ing in ingredientes %}
+                                <tr>
+                                    <td class="ps-4 py-3 fw-semibold">{{ ing.nombre }}</td>
+                                    <td class="text-muted small">{{ ing.unidad }}</td>
+                                    <td class="text-end fw-semibold">{{ ing.stock_actual }}</td>
+                                    <td class="text-end text-muted">{{ ing.stock_minimo }}</td>
+                                    <td class="pe-4 text-end">
+                                        <form action="{% url 'admin_ingrediente_eliminar' ing.id %}" method="POST" class="d-inline m-0"
+                                              onsubmit="return confirm('¿Intentar eliminar el ingrediente «{{ ing.nombre|escapejs }}»?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sgr-secundario text-danger px-3" aria-label="Eliminar {{ ing.nombre }}">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted py-4">Sin ingredientes registrados.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <form method="POST" action="{% url 'admin_ingrediente_crear' %}" class="sgr-card p-4">
+                {% csrf_token %}
+                <h2 class="h6 fw-bold mb-3">Nuevo ingrediente</h2>
+                <div class="mb-3">
+                    <label for="{{ ing_form.nombre.id_for_label }}" class="form-label fw-semibold small">{{ ing_form.nombre.label }} *</label>
+                    {{ ing_form.nombre }}
+                </div>
+                <div class="mb-3">
+                    <label for="{{ ing_form.unidad.id_for_label }}" class="form-label fw-semibold small">{{ ing_form.unidad.label }} *</label>
+                    {{ ing_form.unidad }}
+                </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-6">
+                        <label for="{{ ing_form.stock_actual.id_for_label }}" class="form-label fw-semibold small">{{ ing_form.stock_actual.label }}</label>
+                        {{ ing_form.stock_actual }}
+                    </div>
+                    <div class="col-6">
+                        <label for="{{ ing_form.stock_minimo.id_for_label }}" class="form-label fw-semibold small">{{ ing_form.stock_minimo.label }}</label>
+                        {{ ing_form.stock_minimo }}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-sgr-primario w-100">Guardar ingrediente</button>
+            </form>
+        </div>
+    </div>
+
+{% elif tab == 'recetas' %}
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            <div class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom">
+                    <h2 class="h6 fw-bold mb-0">Recetas registradas (<code>plato_ingrediente</code>)</h2>
+                    <div class="text-muted small">Cocina descuenta automáticamente estas cantidades al preparar cada pedido.</div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead style="background:var(--sgr-fondo);">
+                            <tr class="text-muted text-uppercase" style="font-size:11px;">
+                                <th class="ps-4 py-3">Plato</th>
+                                <th class="py-3">Ingrediente</th>
+                                <th class="py-3 text-end">Cantidad por plato</th>
+                                <th class="pe-4 py-3 text-end">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in recetas %}
+                                <tr>
+                                    <td class="ps-4 py-3 fw-semibold">{{ r.plato.nombre }}</td>
+                                    <td>{{ r.ingrediente.nombre }}</td>
+                                    <td class="text-end fw-semibold">{{ r.cantidad_por_plato }} {{ r.ingrediente.unidad }}</td>
+                                    <td class="pe-4 text-end">
+                                        <form action="{% url 'admin_receta_eliminar' r.plato_id r.ingrediente_id %}" method="POST" class="d-inline m-0"
+                                              onsubmit="return confirm('¿Quitar {{ r.ingrediente.nombre|escapejs }} de la receta?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sgr-secundario text-danger px-3" aria-label="Quitar ingrediente">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="4" class="text-center text-muted py-4">Sin recetas definidas.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <form method="POST" action="{% url 'admin_receta_guardar' %}" class="sgr-card p-4">
+                {% csrf_token %}
+                <h2 class="h6 fw-bold mb-1">Asignar o actualizar ingrediente</h2>
+                <p class="text-muted small mb-3">Si el ingrediente ya existe en el plato, actualiza su cantidad.</p>
+                <div class="mb-3">
+                    <label for="{{ receta_form.plato_id.id_for_label }}" class="form-label fw-semibold small">{{ receta_form.plato_id.label }}</label>
+                    {{ receta_form.plato_id }}
+                </div>
+                <div class="mb-3">
+                    <label for="{{ receta_form.ingrediente_id.id_for_label }}" class="form-label fw-semibold small">{{ receta_form.ingrediente_id.label }}</label>
+                    {{ receta_form.ingrediente_id }}
+                </div>
+                <div class="mb-4">
+                    <label for="{{ receta_form.cantidad_por_plato.id_for_label }}" class="form-label fw-semibold small">{{ receta_form.cantidad_por_plato.label }}</label>
+                    {{ receta_form.cantidad_por_plato }}
+                </div>
+                <button type="submit" class="btn btn-sgr-primario w-100">Guardar en receta</button>
+            </form>
+        </div>
+    </div>
+
+{% else %}
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            <div class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom">
+                    <h2 class="h6 fw-bold mb-0">Días especiales (<code>dia_especial</code>)</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead style="background:var(--sgr-fondo);">
+                            <tr class="text-muted text-uppercase" style="font-size:11px;">
+                                <th class="ps-4 py-3">Fecha</th>
+                                <th class="py-3">Nombre / Motivo</th>
+                                <th class="pe-4 py-3 text-end">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in dias_especiales %}
+                                <tr>
+                                    <td class="ps-4 py-3 font-monospace small">{{ d.fecha|date:"Y-m-d" }}</td>
+                                    <td class="fw-semibold">{{ d.nombre }}</td>
+                                    <td class="pe-4 text-end">
+                                        <form action="{% url 'admin_dia_eliminar' d.id %}" method="POST" class="d-inline m-0"
+                                              onsubmit="return confirm('¿Eliminar el día especial «{{ d.nombre|escapejs }}»?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sgr-secundario text-danger px-3" aria-label="Eliminar {{ d.nombre }}">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="3" class="text-center text-muted py-4">Sin días especiales registrados.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <form method="POST" action="{% url 'admin_dia_crear' %}" class="sgr-card p-4">
+                {% csrf_token %}
+                <h2 class="h6 fw-bold mb-3">Nuevo día especial</h2>
+                <div class="mb-3">
+                    <label for="{{ dia_form.fecha.id_for_label }}" class="form-label fw-semibold small">{{ dia_form.fecha.label }} *</label>
+                    {{ dia_form.fecha }}
+                </div>
+                <div class="mb-4">
+                    <label for="{{ dia_form.nombre.id_for_label }}" class="form-label fw-semibold small">{{ dia_form.nombre.label }} *</label>
+                    {{ dia_form.nombre }}
+                </div>
+                <button type="submit" class="btn btn-sgr-primario w-100">Guardar día especial</button>
+            </form>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

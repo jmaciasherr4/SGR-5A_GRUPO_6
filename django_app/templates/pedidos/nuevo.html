@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Nuevo pedido - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Punto de venta</div>
+        <h1 class="h3 fw-bold mb-1">Nuevo pedido</h1>
+        <p class="text-muted small mb-0">Solo se muestran platos activos. El total y la mesa se actualizan en PostgreSQL.</p>
+    </div>
+    <a href="{% url 'pedidos_lista' %}" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
+        <i class="bi bi-arrow-left"></i>
+        <span>Volver a pedidos</span>
+    </a>
+</div>
+
+<form action="{% url 'pedidos_nuevo' %}" method="POST" id="form-nuevo-pedido">
+    {% csrf_token %}
+
+    <div class="row g-4 align-items-start">
+        <!-- Catálogo de platos activos (10_pedido_nuevo.png) -->
+        <div class="col-12 col-xl-8">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-sm rounded-pill px-3 btn-sgr-primario btn-filtro-cat" data-cat="todas">Todos</button>
+                {% for c in categorias %}
+                    <button type="button" class="btn btn-sm rounded-pill px-3 btn-sgr-secundario btn-filtro-cat" data-cat="{{ c.id }}">{{ c.nombre }}</button>
+                {% endfor %}
+            </div>
+
+            <div class="row g-3">
+                {% for p in platos %}
+                    <div class="col-12 col-sm-6 col-md-4 tarjeta-plato-pos" data-cat="{{ p.categoria_id }}"
+                         data-id="{{ p.id }}" data-nombre="{{ p.nombre }}" data-precio="{{ p.precio }}">
+                        <div class="sgr-card sgr-pos-card position-relative p-3 h-100 d-flex flex-column justify-content-between">
+                            <span class="sgr-badge-cant d-none" data-badge-cant>0</span>
+                            <div>
+                                <div class="py-2 mb-2">
+                                    <div class="sgr-plato-halo">
+                                        {% if p.imagen_static %}
+                                            <img src="{% static p.imagen_static %}" alt="{{ p.nombre }}" class="img-fluid">
+                                        {% else %}
+                                            <i class="bi bi-cup-hot fs-1" style="color:var(--sgr-primario);"></i>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <h2 class="h6 fw-bold mb-1">{{ p.nombre }}</h2>
+                                <p class="text-muted small mb-2">{{ p.descripcion|default:p.categoria_nombre }}</p>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-2">
+                                <span class="fw-bold" style="color:var(--sgr-primario);">${{ p.precio|floatformat:2 }}</span>
+                                <div class="d-flex align-items-center gap-1">
+                                    <button type="button" class="btn btn-sgr-secundario btn-sm px-2 btn-restar" style="min-width:38px;" aria-label="Quitar {{ p.nombre }}">−</button>
+                                    <input type="number"
+                                           name="cant_{{ p.id }}"
+                                           value="0"
+                                           min="0"
+                                           max="99"
+                                           class="form-control form-control-sm text-center input-cant-pos"
+                                           style="width:54px;"
+                                           aria-label="Cantidad de {{ p.nombre }}">
+                                    <button type="button" class="btn btn-sgr-primario btn-sm px-2 btn-sumar" style="min-width:38px;" aria-label="Agregar {{ p.nombre }}">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="col-12">
+                        <div class="sgr-card p-5 text-center text-muted">No hay platos activos en el menú.</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Panel derecho: Resumen del pedido (10_pedido_nuevo.png) -->
+        <div class="col-12 col-xl-4">
+            <div class="sgr-card p-4 position-sticky" style="top:24px;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Pedido</h2>
+                        <div class="text-muted" style="font-size:11px;">Se abre con <code>sp_abrir_pedido</code></div>
+                    </div>
+                    <span class="sgr-pill reservada">pendiente</span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Tipo de pedido <span class="text-danger">*</span></label>
+                    <div class="d-flex gap-2">
+                        <div class="form-check flex-fill border rounded-3 p-2 ps-4">
+                            <input class="form-check-input" type="radio" name="tipo" id="tipo-mesa" value="mesa" checked>
+                            <label class="form-check-label fw-semibold small" for="tipo-mesa">En mesa</label>
+                        </div>
+                        <div class="form-check flex-fill border rounded-3 p-2 ps-4">
+                            <input class="form-check-input" type="radio" name="tipo" id="tipo-llevar" value="llevar">
+                            <label class="form-check-label fw-semibold small" for="tipo-llevar">Para llevar</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-8" id="grupo-mesa">
+                        <label for="mesa_id" class="form-label fw-semibold small">Mesa <span class="text-danger">*</span></label>
+                        <select name="mesa_id" id="mesa_id" class="form-select">
+                            <option value="">— Seleccionar mesa —</option>
+                            {% for m in mesas_disponibles %}
+                                <option value="{{ m.id }}">
+                                    Mesa {{ m.numero|stringformat:"02d" }} · {{ m.capacidad }} p. ({{ m.zona }}){% if m.estado == 'reservada' %} [Reservada]{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label for="num_comensales" class="form-label fw-semibold small">Comensales</label>
+                        <input type="number" name="num_comensales" id="num_comensales" value="1" min="1" max="50" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="border-top border-bottom py-3 my-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-2">
+                        <span>Platos seleccionados</span>
+                        <span id="pos-unidades" class="text-muted">0 unidades</span>
+                    </div>
+                    <div id="pos-lista-items" class="small text-muted">
+                        <em>Selecciona uno o más platos del menú.</em>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold">Total estimado</span>
+                    <span id="pos-total" class="fs-4 fw-bold font-monospace" style="color:var(--sgr-primario);">$0.00</span>
+                </div>
+                <p class="text-muted mb-3" style="font-size:11px;">
+                    El total definitivo se calcula automáticamente en PostgreSQL al registrar cada ítem.
+                </p>
+
+                <button type="submit" id="btn-enviar-pedido" class="btn btn-sgr-primario w-100 d-inline-flex align-items-center justify-content-center gap-2" disabled>
+                    <i class="bi bi-receipt"></i>
+                    <span>Enviar pedido</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+
+  const radioMesa = document.getElementById("tipo-mesa");
+  const radioLlevar = document.getElementById("tipo-llevar");
+  const grupoMesa = document.getElementById("grupo-mesa");
+  const selectMesa = document.getElementById("mesa_id");
+
+  function actualizarTipo() {
+    const esMesa = radioMesa.checked;
+    grupoMesa.style.display = esMesa ? "" : "none";
+    if (!esMesa) selectMesa.value = "";
+  }
+  radioMesa.addEventListener("change", actualizarTipo);
+  radioLlevar.addEventListener("change", actualizarTipo);
+  actualizarTipo();
+
+  // Filtro de categorías en cliente
+  document.querySelectorAll(".btn-filtro-cat").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const cat = btn.dataset.cat;
+      document.querySelectorAll(".btn-filtro-cat").forEach(function (b) {
+        b.classList.remove("btn-sgr-primario");
+        b.classList.add("btn-sgr-secundario");
+      });
+      btn.classList.remove("btn-sgr-secundario");
+      btn.classList.add("btn-sgr-primario");
+
+      document.querySelectorAll(".tarjeta-plato-pos").forEach(function (card) {
+        card.style.display = (cat === "todas" || card.dataset.cat === cat) ? "" : "none";
+      });
+    });
+  });
+
+  function esc(txt) {
+    return String(txt).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function recalcularResumen() {
+    let total = 0;
+    let unidades = 0;
+    const lineas = [];
+
+    document.querySelectorAll(".tarjeta-plato-pos").forEach(function (card) {
+      const input = card.querySelector(".input-cant-pos");
+      const cant = Math.max(0, parseInt(input.value, 10) || 0);
+      const badge = card.querySelector("[data-badge-cant]");
+      const caja = card.querySelector(".sgr-pos-card");
+      if (badge) {
+        badge.textContent = cant;
+        badge.classList.toggle("d-none", cant <= 0);
+      }
+      if (caja) {
+        caja.style.borderColor = cant > 0 ? "var(--sgr-primario)" : "";
+      }
+      if (cant > 0) {
+        const precio = parseFloat(card.dataset.precio) || 0;
+        const sub = cant * precio;
+        total += sub;
+        unidades += cant;
+        lineas.push(
+          '<div class="d-flex justify-content-between py-1"><span>' +
+            cant + " × " + esc(card.dataset.nombre) +
+            '</span><strong class="font-monospace">$' + sub.toFixed(2) + "</strong></div>"
+        );
+      }
+    });
+
+    document.getElementById("pos-unidades").textContent = unidades + " unidad(es)";
+    document.getElementById("pos-total").textContent = "$" + total.toFixed(2);
+    document.getElementById("pos-lista-items").innerHTML =
+      lineas.length ? lineas.join("") : "<em>Selecciona uno o más platos del menú.</em>";
+    document.getElementById("btn-enviar-pedido").disabled = (unidades === 0);
+  }
+
+  document.querySelectorAll(".tarjeta-plato-pos").forEach(function (card) {
+    const input = card.querySelector(".input-cant-pos");
+    card.querySelector(".btn-sumar").addEventListener("click", function () {
+      input.value = Math.min(99, (parseInt(input.value, 10) || 0) + 1);
+      recalcularResumen();
+    });
+    card.querySelector(".btn-restar").addEventListener("click", function () {
+      input.value = Math.max(0, (parseInt(input.value, 10) || 0) - 1);
+      recalcularResumen();
+    });
+    input.addEventListener("input", recalcularResumen);
+  });
+
+  recalcularResumen();
+})();
+</script>
+{% endblock %}

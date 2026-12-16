@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block title %}Reservas - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Atención en sala</div>
+        <h1 class="h3 fw-bold mb-1">Reservas</h1>
+        <p class="text-muted small mb-0">
+            Disponibilidad validada con <code>fn_mesa_disponible</code>, registro con <code>sp_crear_reserva</code> y cierre mediante <code>sp_registrar_asistencia</code>.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        {% if resumen.vencidas > 0 %}
+            <form action="{% url 'reservas_cerrar_vencidas' %}" method="POST" class="d-inline m-0"
+                  onsubmit="return confirm('¿Cerrar {{ resumen.vencidas }} reserva(s) activa(s) de fechas pasadas como no-show mediante cur_cerrar_reservas_vencidas?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-calendar-x text-warning"></i>
+                    <span>Cerrar vencidas ({{ resumen.vencidas }})</span>
+                </button>
+            </form>
+        {% endif %}
+        <a href="{% url 'mesas_lista' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-grid"></i>
+            <span>Ver mapa de mesas</span>
+        </a>
+    </div>
+</div>
+
+<!-- Indicadores -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon lila"><i class="bi bi-calendar-check"></i></div>
+            <div>
+                <div class="small text-muted">Activas</div>
+                <div class="fs-4 fw-bold">{{ resumen.activas }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon amarillo"><i class="bi bi-clock"></i></div>
+            <div>
+                <div class="small text-muted">Activas hoy</div>
+                <div class="fs-4 fw-bold">{{ resumen.hoy }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon verde"><i class="bi bi-check2-circle"></i></div>
+            <div>
+                <div class="small text-muted">Cumplidas</div>
+                <div class="fs-4 fw-bold">{{ resumen.cumplidas }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon rojo"><i class="bi bi-x-circle"></i></div>
+            <div>
+                <div class="small text-muted">Canceladas</div>
+                <div class="fs-4 fw-bold">{{ resumen.canceladas }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- Listado y filtros -->
+    <div class="col-12 col-xl-8">
+        <div class="sgr-card overflow-hidden">
+            <div class="p-4 border-bottom">
+                <form action="{% url 'reservas_lista' %}" method="GET" class="row g-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Cliente</label>
+                        <input type="search" name="q" value="{{ busqueda }}" placeholder="Nombre o cédula…" class="form-control">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold mb-1">Fecha</label>
+                        <input type="date" name="fecha" value="{{ fecha_filtro }}" class="form-control">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold mb-1">Estado</label>
+                        <select name="estado" class="form-select">
+                            <option value="">Todos</option>
+                            <option value="activa" {% if estado_filtro == 'activa' %}selected{% endif %}>Activa</option>
+                            <option value="cumplida" {% if estado_filtro == 'cumplida' %}selected{% endif %}>Cumplida</option>
+                            <option value="cancelada" {% if estado_filtro == 'cancelada' %}selected{% endif %}>Cancelada</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold mb-1">Mesa</label>
+                        <select name="mesa_id" class="form-select">
+                            <option value="">Todas</option>
+                            {% for m in mesas %}
+                                <option value="{{ m.id }}" {% if mesa_filtro == m.id|stringformat:"s" %}selected{% endif %}>Mesa #{{ m.numero }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-1 d-flex gap-1">
+                        <button type="submit" class="btn btn-sgr-secundario w-100" title="Filtrar"><i class="bi bi-funnel"></i></button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead style="background:var(--sgr-fondo);">
+                        <tr class="text-muted text-uppercase" style="font-size:11px;letter-spacing:0.05em;">
+                            <th class="ps-4 py-3">Reserva</th>
+                            <th class="py-3">Cliente</th>
+                            <th class="py-3">Fecha y hora</th>
+                            <th class="py-3">Mesa</th>
+                            <th class="py-3 text-center">Personas</th>
+                            <th class="py-3">Estado</th>
+                            <th class="pe-4 py-3 text-end">Asistencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in reservas %}
+                            <tr>
+                                <td class="ps-4 py-3 fw-bold">#{{ r.id }}</td>
+                                <td>
+                                    <div class="fw-semibold">{{ r.cliente_nombre }}</div>
+                                    <div class="small text-muted">
+                                        {{ r.cliente_documento }} ·
+                                        <span class="text-capitalize">{{ r.cliente_categoria }}</span>
+                                    </div>
+                                </td>
+                                <td class="small">
+                                    <div class="fw-semibold">{{ r.fecha|date:"d/m/Y" }}</div>
+                                    <div class="text-muted">{{ r.hora_inicio|time:"H:i" }}</div>
+                                </td>
+                                <td class="small">
+                                    <span class="fw-semibold">Mesa #{{ r.mesa_numero }}</span>
+                                    <div class="text-muted" style="font-size:11px;">{{ r.mesa_zona }} (cap. {{ r.mesa_capacidad }})</div>
+                                </td>
+                                <td class="text-center fw-semibold">{{ r.num_personas }}</td>
+                                <td>
+                                    {% if r.estado == 'activa' %}
+                                        <span class="sgr-pill reservada">Activa{% if r.es_vencida %} (vencida){% endif %}</span>
+                                    {% elif r.estado == 'cumplida' %}
+                                        <span class="sgr-pill libre">Cumplida</span>
+                                    {% else %}
+                                        <span class="sgr-pill ocupada">Cancelada</span>
+                                    {% endif %}
+                                </td>
+                                <td class="pe-4 text-end">
+                                    {% if r.estado == 'activa' %}
+                                        <div class="d-inline-flex gap-2">
+                                            <form action="{% url 'reservas_asistencia' r.id %}" method="POST" class="d-inline m-0">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="asistio" value="si">
+                                                <button type="submit" class="btn btn-sgr-secundario text-success px-3 d-inline-flex align-items-center gap-1" title="Registrar asistencia">
+                                                    <i class="bi bi-check-lg"></i>
+                                                    <span>Asistió</span>
+                                                </button>
+                                            </form>
+                                            <form action="{% url 'reservas_asistencia' r.id %}" method="POST" class="d-inline m-0"
+                                                  onsubmit="return confirm('¿Marcar la reserva #{{ r.id }} como cancelada por inasistencia?');">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="asistio" value="no">
+                                                <button type="submit" class="btn btn-sgr-secundario text-danger px-3 d-inline-flex align-items-center gap-1" title="Cancelar / No asistió">
+                                                    <i class="bi bi-x-lg"></i>
+                                                    <span>Cancelar</span>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    {% else %}
+                                        <span class="small text-muted">
+                                            {% if r.asistio is True %}Asistió{% elif r.asistio is False %}No asistió{% else %}Cerrada{% endif %}
+                                        </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="7" class="text-center text-muted py-5">No hay reservas que coincidan con los filtros.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulario nueva reserva -->
+    <div class="col-12 col-xl-4">
+        <form method="POST" action="{% url 'reservas_crear' %}" class="sgr-card p-4">
+            {% csrf_token %}
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <h2 class="h6 fw-bold mb-0">Nueva reserva</h2>
+                <a href="{% url 'clientes_lista' %}" class="small text-decoration-none">+ Registrar cliente</a>
+            </div>
+            <p class="text-muted small mb-3">Valida disponibilidad en PostgreSQL con <code>sp_crear_reserva</code>.</p>
+
+            <div class="mb-3">
+                <label for="{{ form.cliente_id.id_for_label }}" class="form-label fw-semibold small">{{ form.cliente_id.label }} *</label>
+                {{ form.cliente_id }}
+            </div>
+            <div class="mb-3">
+                <label for="{{ form.mesa_id.id_for_label }}" class="form-label fw-semibold small">{{ form.mesa_id.label }} *</label>
+                {{ form.mesa_id }}
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label for="{{ form.fecha.id_for_label }}" class="form-label fw-semibold small">{{ form.fecha.label }} *</label>
+                    {{ form.fecha }}
+                </div>
+                <div class="col-6">
+                    <label for="{{ form.hora_inicio.id_for_label }}" class="form-label fw-semibold small">{{ form.hora_inicio.label }} *</label>
+                    {{ form.hora_inicio }}
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="{{ form.num_personas.id_for_label }}" class="form-label fw-semibold small">{{ form.num_personas.label }} *</label>
+                {{ form.num_personas }}
+            </div>
+
+            <div class="mb-3">
+                <button type="button" id="btn-verificar-disp" class="btn btn-sgr-secundario w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                    <i class="bi bi-search"></i>
+                    <span>Verificar disponibilidad</span>
+                </button>
+                <div id="msg-disponibilidad" class="small mt-2 d-none rounded-3 p-2"></div>
+            </div>
+
+            <button type="submit" class="btn btn-sgr-primario w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-calendar-plus"></i>
+                <span>Guardar reserva</span>
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+  const btn = document.getElementById("btn-verificar-disp");
+  const msgEl = document.getElementById("msg-disponibilidad");
+  if (!btn || !msgEl) return;
+
+  btn.addEventListener("click", function () {
+    const mesa = document.getElementById("id_res_mesa").value;
+    const fecha = document.getElementById("id_res_fecha").value;
+    const hora = document.getElementById("id_res_hora").value;
+    if (!mesa || !fecha || !hora) {
+      msgEl.className = "small mt-2 rounded-3 p-2 bg-warning-subtle text-dark";
+      msgEl.textContent = "Selecciona mesa, fecha y hora para comprobar.";
+      return;
+    }
+
+    btn.disabled = true;
+    fetch("{% url 'reservas_disponibilidad' %}?mesa_id=" + encodeURIComponent(mesa) + "&fecha=" + encodeURIComponent(fecha) + "&hora=" + encodeURIComponent(hora), {
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest" }
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) {
+          msgEl.className = "small mt-2 rounded-3 p-2 bg-danger-subtle text-danger";
+          msgEl.textContent = d.error || "No se pudo consultar disponibilidad.";
+        } else if (d.disponible) {
+          msgEl.className = "small mt-2 rounded-3 p-2 bg-success-subtle text-success";
+          msgEl.textContent = d.mensaje;
+        } else {
+          msgEl.className = "small mt-2 rounded-3 p-2 bg-danger-subtle text-danger";
+          msgEl.textContent = d.mensaje;
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        msgEl.className = "small mt-2 rounded-3 p-2 bg-danger-subtle text-danger";
+        msgEl.textContent = "No se pudo consultar la disponibilidad en este momento.";
+      });
+  });
+})();
+</script>
+{% endblock %}

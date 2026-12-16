@@ -1,23 +1,35 @@
-# Matriz de Estado de Requisitos del Sistema
+# Matriz de Estado de Requisitos del Sistema (Versión Django)
 
 Materia: **Administración de Bases de Datos (UTEQ)**  
-Proyecto: **Sistema Web de Gestión de Restaurante**
+Proyecto: **Sistema Web de Gestión de Restaurante**  
+Aplicación vigente: `django_app/` sobre **PostgreSQL 16**
 
 ---
 
-| Código | Requisito / Descripción | Prioridad | Estado | Módulo / Archivo | Prueba Asociada |
-|---|---|---|---|---|---|
-| **RF-01** | Iniciar y cerrar sesión según credenciales y rol | Alta | **Completado (Fase 1)** | `src/controllers/AuthController.php`, `src/core/Auth.php` | CP-RF01-01 a CP-RF01-03 |
-| **RF-02** | Gestión de usuarios (CRUD) con rol y baja lógica | Alta | **Completado (Fase 1)** | `src/controllers/UsuarioController.php`, `src/models/UsuarioModel.php` | CP-RF02-01 a CP-RF02-05 |
-| **RF-03** | Control de acceso por rol (HTTP 403 y menú adaptativo) | Alta | **Completado (Fase 1)** | `src/core/Auth.php`, `src/views/layouts/main.php` | CP-RF03-01 a CP-RF03-02, CP-CSRF-01 |
-| **RF-04** | Gestión de clientes (cédula 10 dígitos única, CRUD) | Alta | **Completado (Fase 2)** | `src/controllers/ClienteController.php`, `src/models/ClienteModel.php` | CP-RF04-01 a CP-RF04-05 |
-| **RF-07** | Gestión de mesas (número único, capacidad > 0, estado) | Alta | **Completado (Fase 2)** | `src/controllers/MesaController.php`, `src/models/MesaModel.php` | CP-RF07-01 a CP-RF07-04 |
-| **RF-08** | Menú y precios (categoría, precio > 0, baja lógica) | Alta | **Completado (Fase 2)** | `src/controllers/MenuController.php`, `src/models/MenuModel.php` | CP-RF08-01 a CP-RF08-05 |
-| **RF-09** | Creación de pedido (mesa/llevar, transacción, cálculo servidor) | Alta | **Completado (Fase 3)** | `src/controllers/PedidoController.php`, `src/models/PedidoModel.php`, `src/views/pedidos/crear.php` | CP-RF09-01 a CP-RF09-04 |
-| **RF-10** | Máquina de estados del pedido (sin saltos e historial) | Alta | **Completado (Fase 3)** | `src/controllers/CocinaController.php`, `src/views/cocina/index.php` | CP-RF10-01 a CP-RF10-05 |
-| **RF-11** | Modificar/cancelar pedido solo en estado pendiente | Media | **Completado (Fase 3)** | `src/controllers/PedidoController.php`, `src/views/pedidos/editar.php` | CP-RF11-01 a CP-RF11-03 |
-| **P1** | Predicción: Pedidos por hora (franjas horarias) | Alta | **Completado (Fase 4)** | `src/controllers/PrediccionController.php`, `src/models/PrediccionModel.php`, `src/views/predicciones/index.php` | CP-P1-01 a CP-P1-02 |
-| **P4** | Predicción: Platos más vendidos (unidades estimadas) | Alta | **Completado (Fase 4)** | `src/controllers/PrediccionController.php`, `src/models/PrediccionModel.php`, `src/views/predicciones/index.php` | CP-P4-01 a CP-P4-02 |
-| **P6** | Predicción: Ventas esperadas del día (total facturado) | Alta | **Completado (Fase 4)** | `src/controllers/PrediccionController.php`, `src/models/PrediccionModel.php`, `src/views/predicciones/index.php` | CP-P6-01 a CP-P6-02 |
+## 1. Requisitos funcionales principales e integración con PostgreSQL
 
-*Leyenda de estados: `Completado`, `En desarrollo`, `Pendiente`.*
+| Código | Requisito / Descripción | Prioridad | Estado actual (Django) | Módulos / Archivos en `django_app/` | Prueba asociada |
+|---|---|---|---|---|---|
+| **RF-01** | Iniciar y cerrar sesión según credenciales (`bcrypt`) y rol | Alta | **Completado** | `nucleo/auth.py`, `nucleo/views.py`, `nucleo/middleware.py` | `tests/test_fase0.py`, `tests/test_fase1.py` |
+| **RF-02** | Gestión de usuarios (CRUD), restablecimiento de clave y baja lógica | Alta | **Completado** | `usuarios/views.py`, `usuarios/forms.py`, `usuarios/urls.py` | `tests/test_fase4.py` |
+| **RF-03** | Control de acceso por rol (HTTP 403 recuperable, CSRF y menú adaptativo) | Alta | **Completado** | `nucleo/decoradores.py`, `nucleo/middleware.py`, `templates/nucleo/403.html` | `tests/test_fase1.py` .. `tests/test_fase5.py` |
+| **RF-04** | Gestión de clientes (`sp_registrar_cliente`, `fn_clasificar_cliente`, cédula única) | Alta | **Completado** | `clientes/views.py`, `clientes/forms.py`, `clientes/urls.py` | `tests/test_fase2.py` |
+| **RF-05 / RF-06** | Gestión de reservas (`fn_mesa_disponible`, `sp_crear_reserva`, `sp_registrar_asistencia`) | Alta | **Completado** | `reservas/views.py`, `reservas/forms.py`, `reservas/urls.py` | `tests/test_fase5.py` |
+| **RF-07** | Gestión de mesas (`vw_estado_mesas`, prioridad de pedidos/reservas y estados) | Alta | **Completado** | `mesas/views.py`, `mesas/forms.py`, `mesas/urls.py` | `tests/test_fase2.py` |
+| **RF-08** | Menú y categorías (precio > 0, baja lógica y bloqueo FK) | Alta | **Completado** | `menu/views.py`, `menu/forms.py`, `menu/urls.py` | `tests/test_fase2.py` |
+| **RF-09** | Creación de pedido (`sp_abrir_pedido`, `sp_agregar_item_pedido`, totales y mesa en BD) | Alta | **Completado** | `pedidos/views.py`, `pedidos/urls.py`, `templates/pedidos/nuevo.html` | `tests/test_fase3.py` |
+| **RF-10** | Flujo de estados en cocina (`sp_avanzar_estado_pedido`, `vw_pedidos_cocina`, `cur_pedidos_demorados`) | Alta | **Completado** | `pedidos/views.py`, `pedidos/cocina_urls.py`, `templates/pedidos/cocina.html` | `tests/test_fase3.py` |
+| **RF-11** | Modificar/cancelar pedido solo en estado `pendiente` (`sp_cancelar_pedido`) | Media | **Completado** | `pedidos/views.py`, `templates/pedidos/detalle.html` | `tests/test_fase3.py` |
+| **Facturación** | Cobro de pedidos entregados (`cur_pedidos_sin_factura`, `fn_desglose_pedido`, `sp_generar_factura`) | Alta | **Completado** | `facturacion/views.py`, `facturacion/urls.py`, `templates/facturacion/` | `tests/test_fase3.py` |
+| **Inventario y Cierre** | Stock (`fn_nivel_stock`, `vw_stock_critico`), reposición (`sp_reponer_ingrediente`) y cierre (`sp_cierre_diario`) | Alta | **Completado** | `inventario/views.py`, `inventario/forms.py`, `inventario/urls.py` | `tests/test_fase5.py` |
+| **Administración** | Configuración dinámica (`configuracion`, `landing_modulo`), subida segura de imágenes y catálogos | Alta | **Completado** | `administracion/views.py`, `administracion/forms.py`, `nucleo/configuracion.py` | `tests/test_fase1.py`, `tests/test_fase4.py` |
+
+---
+
+## 2. Cobertura de Analítica y Proyecciones (P1, P4, P6 vs. Reportes en Django)
+
+| Requisito | Qué cubre hoy Django (`django_app/reportes/`) | Qué cubrió la etapa inicial PHP |
+|---|---|---|
+| **P1 — Comportamiento horario** | Consulta y analiza ventas por hora real desde `vw_ventas_por_hora` y pedidos del rango seleccionado en `reportes/views.py`. | Proyección específica para una **fecha futura elegida (`?fecha=YYYY-MM-DD`)** promediando las últimas 4 semanas del mismo día de la semana (disponible únicamente en el historial de Git de la etapa PHP). |
+| **P4 — Platos más demandados** | Calcula ranking y demanda histórica con `fn_platos_mas_vendidos(desde, hasta, limite)`, `vw_ranking_platos` y `cur_platos_baja_rotacion`. | Proyección puntual de unidades esperadas por plato para una fecha futura del mismo día de la semana (etapa PHP en historial de Git). |
+| **P6 — Ventas esperadas y promedios por día** | Implementa `cur_promedio_ventas_dia_semana()`, `fn_ventas_por_fecha()`, `vw_ventas_diarias`, gráficos Chart.js y proyección de consumo de stock con `cur_proyeccion_stock(dias)`. | Estimación puntual USD (`AVG`, `MAX`, `MIN`) para una fecha futura y sparkline de 7 días (etapa PHP en historial de Git). |

@@ -1,434 +1,289 @@
-# Sistema Web de Gestión de Restaurante
+# Sistema de Gestión de Restaurante (SGR)
 
-Proyecto de la asignatura **Administración de Bases de Datos**, Universidad Técnica Estatal de Quevedo (**UTEQ**).
-
-Este sistema centraliza la gestión operativa de un restaurante: seguridad por roles, catálogo de clientes, control de mesas, menú, pedidos en tiempo real con pantalla de cocina y predicciones analíticas sobre PostgreSQL 16.
+Aplicación web para la gestión integral de restaurantes pequeños y medianos, desarrollada con **Django** y **PostgreSQL 16** en Docker. Centraliza reservas, mapa de mesas, menú y categorías, toma de pedidos, tablero de cocina en tiempo real, inventario y cierre diario, facturación, reportes analíticos con gráficos y configuración dinámica del sitio por parte del administrador.
 
 ---
 
-## Estado del Proyecto
+## 1. Tecnologías utilizadas
 
-| Fase | Módulo | Requisitos | Estado |
-|---|---|---|---|
-| Fase 0 | Entorno y conexión | Conexión PDO, schema, seed | ✅ Completado |
-| Fase 1 | Seguridad y accesos | RF-01, RF-02, RF-03 | ✅ Completado |
-| Fase 2 | Maestros | RF-04, RF-07, RF-08 | ✅ Completado |
-| Fase 3 | Pedidos y cocina | RF-09, RF-10, RF-11 | ✅ Completado |
-| Fase 4 | Predicciones | P1, P4, P6 | ✅ Completado |
-| Fase 5 | Pruebas y cierre | verificacion.sql, README, docs | ✅ Completado |
-
----
-
-## 1. Tecnologías y Versiones
-
-- **Base de Datos:** PostgreSQL 16 (desplegado en contenedor Docker).
-- **Backend:** PHP 8.2+ (CLI y servidor integrado) sin frameworks.
-- **Acceso a Datos:** PDO nativo (`pdo_pgsql`) con consultas preparadas y parametrizadas obligatorias.
-- **Frontend:** HTML5, CSS3, JavaScript Vanilla y Bootstrap 5.3 (CDN).
-- **Entorno de Trabajo:** Windows con Git Bash / Docker Desktop.
+| Capa | Tecnología | Versión en el proyecto |
+|---|---|---|
+| Lenguaje | Python | `3.14.10` |
+| Framework web | Django | `6.1.4` |
+| Base de datos | PostgreSQL (Docker `postgres:16-alpine`) | `16` |
+| Controlador PostgreSQL | `psycopg[binary]` | `3.3.10` |
+| Cifrado y utilidades | `bcrypt`, `python-dotenv`, `Pillow` | `5.1.0`, `1.2.4`, `13.0.0` |
+| Interfaz e íconos | Bootstrap + Bootstrap Icons (CDN) | `5.3.3` / `1.11.3` |
+| Gráficos estadísticos | Chart.js (CDN) | `4.4.3` |
 
 ---
 
-## 2. Requisitos Previos
+## 2. Requisitos previos
 
 1. **Docker Desktop** instalado y en ejecución.
-2. **PHP 8.2 o superior** con la extensión `pdo_pgsql` habilitada en `php.ini`.
-3. **Git** y terminal **Git Bash**.
+2. **Python 3.14** (probado en `3.14.10`) con `pip` y `venv`.
+3. **Git** para clonar el repositorio.
 
 ---
 
-## 3. Guía de Instalación y Ejecución Paso a Paso (Git Bash)
+## 3. Instalación y ejecución desde cero (PowerShell)
 
-Sigue estos comandos uno por uno desde la terminal Git Bash:
+Ejecuta **un comando por paso** en PowerShell:
 
-### Paso 1: Ingresar al directorio del proyecto
-```bash
-git clone https://github.com/jmaciasherr4/SGR-5A_GRUPO_6.git
-cd SGR-5A_GRUPO_6
+1. Clonar el repositorio e ingresar a la carpeta del proyecto:
+
+2. Crear el archivo `.env` en la raíz a partir de la plantilla y definir tu clave local en `DB_PASSWORD`:
+```powershell
+Copy-Item .env.example .env
 ```
+*(Abre `.env` y reemplaza `cambia_esta_clave` por la contraseña que usarás en tu PostgreSQL local).*
 
-### Paso 2: Verificar que la extensión `pdo_pgsql` esté activa en PHP
-```bash
-php -m | grep pdo_pgsql
-```
-*(Debe retornar `pdo_pgsql`. Si no aparece, asegúrate de descomentar `extension=pdo_pgsql` en tu `php.ini`).*
-
-### Paso 3: Configurar las variables de entorno
-```bash
-cp .env.example .env
-```
-
-### Paso 4: Iniciar el contenedor de PostgreSQL con Docker Compose
-```bash
+3. Levantar el contenedor de PostgreSQL 16 en Docker:
+```powershell
 docker compose up -d
 ```
-*(Si usas la versión con guión: `docker-compose up -d`).*
 
-### Paso 5: Verificar que el contenedor esté saludable (`healthy`)
-```bash
+4. Comprobar que el contenedor `restaurante_db` está saludable (`healthy`) en el puerto `5434` (el primer arranque tarda aproximadamente **15 a 30 segundos** mientras inicializa tablas, datos históricos y los 50 elementos programables):
+```powershell
 docker compose ps
 ```
-*(El contenedor `restaurante_db` debe indicar `healthy` en el puerto `5434->5432/tcp`).*
 
-### Paso 6: Ejecutar las pruebas de humo iniciales (Smoke Test)
-```bash
-php tests/smoke.php
-```
-*(Todas las comprobaciones deben mostrar `[OK]`).*
-
-### Paso 7: Iniciar el servidor web de desarrollo
-```bash
-php -S localhost:8000 -t public
+5. Ingresar a la carpeta de la aplicación Django:
+```powershell
+cd django_app
 ```
 
-#### Paso 8: Abrir en el navegador
-
-Aplicación:
-
-```
-http://localhost:8000
+6. Crear el entorno virtual de Python:
+```powershell
+python -m venv .venv
 ```
 
-Verificar la conexión con la base de datos:
-
+7. Activar el entorno virtual:
+```powershell
+.\.venv\Scripts\Activate.ps1
 ```
-http://localhost:8000/salud
+
+8. Instalar las dependencias del proyecto:
+```powershell
+pip install -r requirements.txt
 ```
 
-Inicia sesión con `admin` / `admin123`.
+9. Copiar la plantilla `.env.example` de Django a `.env`:
+```powershell
+Copy-Item .env.example .env
+```
 
+10. Generar una `DJANGO_SECRET_KEY` nueva para tu archivo `django_app/.env`:
+```powershell
+.\.venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+*(Abre `django_app/.env`, pega la clave generada en `DJANGO_SECRET_KEY` y verifica que `DB_HOST=127.0.0.1`, `DB_PORT=5434`, `DB_DATABASE=restaurante`, `DB_USERNAME=restaurante_user` y `DB_PASSWORD` coincidan exactamente con los valores del `.env` de la raíz).*
 
-## 4. Usuarios de Prueba del Sistema
+11. Crear las tablas internas de sesiones y migraciones de Django (**solo crea `django_session` y `django_migrations`**; las 20 tablas del negocio usan `managed = False` y no se alteran):
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+```
 
-Todos los usuarios de demostración han sido creados en `database/02_datos_base.sql` con la siguiente contraseña de desarrollo:
+12. Comprobar que la configuración de Django no tiene errores:
+```powershell
+.\.venv\Scripts\python.exe manage.py check
+```
 
-- **Contraseña universal de desarrollo:** `admin123`
+13. Iniciar el servidor de desarrollo:
+```powershell
+.\.venv\Scripts\python.exe manage.py runserver
+```
 
-| Usuario | Rol | Módulos accesibles |
+14. Abrir en el navegador:
+- Portada e ingreso al sistema: `http://127.0.0.1:8000/`
+- Verificación técnica de PostgreSQL y los 50 elementos programables (con `DJANGO_DEBUG=True`): `http://127.0.0.1:8000/salud/`
+
+---
+
+## 4. Usuarios de prueba
+
+Los usuarios iniciales están sembrados en `database/02_datos_base.sql` con hashes `bcrypt` compatibles con la autenticación propia del sistema. La contraseña inicial de demostración está definida directamente en ese script semilla y es **únicamente para desarrollo**:
+
+| Usuario | Rol | Descripción breve |
 |---|---|---|
-| `admin` | Administrador | Todos: Usuarios, Clientes, Mesas, Menú, Pedidos, Cocina, **Predicciones** |
-| `mesero1` | Mesero | Clientes, Mesas (ver/estado), Menú (consulta), Pedidos (crear/modificar) |
-| `cajero1` | Cajero | — (acceso base; módulo de facturación fuera de alcance en esta etapa) |
-| `cocinero1` | Cocinero | Menú (consulta), **Pantalla de Cocina** (ver y avanzar estados) |
+| `admin` | `administrador` | Acceso total a todos los módulos, configuración dinámica y reportes |
+| `mesero1` | `mesero` | Clientes, mesas (consulta/estado), menú (consulta), pedidos, entregas y reservas |
+| `cajero1` | `cajero` | Módulo de facturación, desglose tributario y emisión de comprobantes |
+| `cocinero1` | `cocinero` | Tablero Kanban de cocina en tiempo real y consulta del menú |
 
 ---
 
-## 5. Módulos Implementados
+## 5. Módulos y permisos por rol
 
-| Módulo | URL | Rol(es) | Descripción |
+| Módulo | Ruta principal | Roles autorizados |
+|---|---|---|
+| Portada dinámica, Login y Panel | `/`, `/login/`, `/panel/` | Todos los roles autenticados |
+| Verificación de BD y programables | `/salud/` | Público solo en desarrollo (`DJANGO_DEBUG=True`) |
+| Clientes | `/clientes/` | `administrador`, `mesero` |
+| Mesas | `/mesas/` | `administrador` (CRUD), `mesero` (consulta y estado) |
+| Menú y Categorías | `/menu/`, `/menu/categorias/` | `administrador` (CRUD), `mesero` y `cocinero` (solo consulta) |
+| Pedidos | `/pedidos/` | `administrador`, `mesero` |
+| Cocina (Kanban en tiempo real) | `/cocina/` | `administrador`, `cocinero` (`pendiente -> en_preparacion -> listo`), `mesero` (`listo -> entregado`) |
+| Facturación | `/facturacion/` | `administrador`, `cajero` |
+| Reservas | `/reservas/` | `administrador`, `mesero` |
+| Inventario y Cierre diario | `/inventario/` | `administrador` |
+| Reportes y Gráficos (Chart.js) | `/reportes/` | `administrador` |
+| Usuarios | `/usuarios/` | `administrador` |
+| Configuración dinámica y Catálogos | `/administracion/configuracion/`, `/administracion/catalogos/` | `administrador` |
+
+---
+
+## 6. Base de datos y elementos programables
+
+Toda la lógica crítica de integridad y negocio reside en **PostgreSQL 16**; Django actúa como capa de presentación, autenticación, autorización, validación de formularios y orquestación parametrizada mediante [`django_app/nucleo/db.py`](django_app/nucleo/db.py).
+
+| Tipo de objeto | Cantidad | Prefijo | Ubicación |
 |---|---|---|---|
-| Login / Logout | `/login` | Todos | Autenticación con bcrypt y control de sesión |
-| Panel | `/panel` | Todos | Redirección según rol |
-| Usuarios | `/usuarios` | Administrador | CRUD con baja lógica |
-| Clientes | `/clientes` | Admin, Mesero | CRUD con validación de cédula 10 dígitos |
-| Mesas | `/mesas` | Admin (CRUD), Mesero (ver/estado) | Control de zonas, capacidad y estado |
-| Menú | `/menu` | Admin (CRUD), Mesero/Cocinero (consulta) | Platos y categorías con baja lógica |
-| Pedidos | `/pedidos` | Admin, Mesero | Crear, ver, editar (solo pendiente), cancelar |
-| Pantalla de Cocina | `/cocina` | Admin, Cocinero | Kanban con auto-refresh JSON cada 3 s |
-| **Predicciones** | `/predicciones` | **Administrador** | P1 (horas), P4 (platos), P6 (ventas) con Chart.js |
-| Verificación | `/salud` | Todos | Estado de conexión a BD |
+| Funciones escalares y de tabla | 10 | `fn_*` | [`database/programables/01_funciones.sql`](database/programables/01_funciones.sql) |
+| Disparadores | 10 | `trg_*` | [`database/programables/02_disparadores.sql`](database/programables/02_disparadores.sql) y [`07_correcciones.sql`](database/programables/07_correcciones.sql) |
+| Funciones tipo cursor/tabla | 10 | `cur_*` | [`database/programables/03_cursores.sql`](database/programables/03_cursores.sql) |
+| Vistas SQL | 10 | `vw_*` | [`database/programables/04_vistas.sql`](database/programables/04_vistas.sql) |
+| Procedimientos almacenados | 10 | `sp_*` | [`database/programables/05_procedimientos.sql`](database/programables/05_procedimientos.sql) |
+
+**Orden de carga automática (volumen vacío):** al iniciar Docker por primera vez, PostgreSQL ejecuta `01_schema.sql`, `02_datos_base.sql`, `03_datos_historicos.sql` y luego [`database/99_cargar_programables.sh`](database/99_cargar_programables.sh), que carga `cambios/01_configuracion_sistema.sql`, `programables/00_preparacion.sql`, `01` a `05` y `07_correcciones.sql`. Los archivos [`database/programables/06_pruebas.sql`](database/programables/06_pruebas.sql) y [`database/verificacion/verificacion.sql`](database/verificacion/verificacion.sql) son de **ejecución manual** para pruebas en `psql` o DBeaver.
 
 ---
 
-## 5. Cómo Probar en Tableta u Otro Dispositivo de la Misma Red
+## 7. Reiniciar la base de datos desde cero
 
-Para evaluar el diseño responsivo táctil en una tableta (768–1024 px) o teléfono:
+> [!CAUTION]
+> El modificador `-v` **elimina el volumen `restaurante_pgdata` y borra todos los datos** almacenados localmente (pedidos nuevos, usuarios creados, cambios de configuración, etc.). Úsalo únicamente cuando necesites reconstruir la base desde cero.
 
-### Paso 1: Conocer la dirección IP local de tu laptop
-En Git Bash ejecuta:
-```bash
-ipconfig | grep -i "IPv4"
-```
-*(Ejemplo de IP obtenida: `192.168.100.25`).*
+Desde la raíz del repositorio:
 
-### Paso 2: Iniciar el servidor escuchando en todas las interfaces de red
-```bash
-php -S 0.0.0.0:8000 -t public
-```
-
-### Paso 3: Acceder desde la tableta
-En el navegador de la tableta conectada a la misma red Wi-Fi, abre:
-```
-http://192.168.100.25:8000/salud
-```
-
----
-
-## 6. Cómo Reiniciar la Base de Datos desde Cero
-
-Si necesitas limpiar completamente la base de datos y volver a ejecutar todos los scripts de inicialización (`01_schema.sql`, `02_datos_base.sql`, `03_datos_historicos.sql`):
-
-```bash
+1. Detener el contenedor y eliminar el volumen:
+```powershell
 docker compose down -v
 ```
 
-```bash
+2. Volver a crear e inicializar PostgreSQL:
+```powershell
 docker compose up -d
 ```
 
-*(El parámetro `-v` destruye el volumen `restaurante_pgdata`, permitiendo que `/docker-entrypoint-initdb.d` vuelva a inicializar los datos).*
+---
+
+## 8. Usar Supabase en lugar de Docker local
+
+Si deseas conectar la aplicación a un proyecto **Supabase** en la nube en lugar del contenedor Docker local:
+
+1. Carga en tu proyecto Supabase los scripts de `database/` en el orden indicado en la sección anterior.
+2. En `django_app/.env`, comenta el bloque de conexión local (`127.0.0.1:5434`) y completa los datos del **Session Pooler** siguiendo la guía comentada en [`django_app/.env.example`](django_app/.env.example) (`DB_PORT=5432`, `DB_DATABASE=postgres`, `DB_SSLMODE=require` y las credenciales de tu proyecto).
+3. Ejecuta `.\.venv\Scripts\python.exe manage.py migrate` desde `django_app/` para crear `django_session` y `django_migrations`.
 
 ---
 
-## 7. Estructura de Carpetas
+## 9. Ejecución de pruebas automatizadas
 
+Las pruebas viven en `django_app/tests/` y ejecutan operaciones reales contra PostgreSQL dentro de transacciones con rollback automático. Desde `django_app/`:
+
+```powershell
+.\.venv\Scripts\python.exe tests\test_fase0.py
 ```
+```powershell
+.\.venv\Scripts\python.exe tests\test_fase1.py
+```
+```powershell
+.\.venv\Scripts\python.exe tests\test_fase2.py
+```
+```powershell
+.\.venv\Scripts\python.exe tests\test_fase3.py
+```
+```powershell
+.\.venv\Scripts\python.exe tests\test_fase4.py
+```
+```powershell
+.\.venv\Scripts\python.exe tests\test_fase5.py
+```
+
+---
+
+## 10. Estructura de carpetas
+
+```text
 /
-├─ docker-compose.yml          # Definición del contenedor PostgreSQL 16 (puerto 5434)
-├─ Dockerfile.web              # Imagen PHP opcional para contenedor web
-├─ .env.example                # Plantilla de variables de entorno
-├─ .env                        # Variables locales activas (ignorado en git)
-├─ .gitignore                  # Exclusiones de Git
-├─ .gitattributes              # Normalización de saltos de línea LF
-├─ README.md                   # Documentación principal e instrucciones
+├─ .gitattributes
+├─ .gitignore
+├─ .env.example
+├─ docker-compose.yml
+├─ README.md
 ├─ database/
-│   ├─ 01_schema.sql           # Tablas, claves primarias, foráneas (RESTRICT), checks e índices
-│   ├─ 02_datos_base.sql       # Roles, usuarios de prueba (bcrypt), menú, mesas, ingredientes
-│   ├─ 03_datos_historicos.sql # 6 semanas de pedidos y facturas deterministas para predicciones
-│   └─ cambios/                # Migraciones y alteraciones futuras numeradas
-├─ public/
-│   ├─ index.php               # Front controller principal del sistema
-│   └─ assets/
-│       ├─ css/app.css         # Estilos base, áreas táctiles >=44px, responsividad
-│       └─ js/                 # Scripts JS vanilla
-├─ src/
-│   ├─ bootstrap.php           # Autocargador PSR-4, zona horaria y carga de entorno
-│   ├─ config/
-│   │   └─ database.php        # Configuración de conexión PDO
-│   ├─ core/
-│   │   ├─ Database.php        # Singleton PDO con ERRMODE_EXCEPTION y logs de error
-│   │   ├─ Router.php          # Enrutador simple GET/POST
-│   │   └─ Env.php             # Lector simple de archivo .env
-│   ├─ controllers/            # Controladores del sistema
-│   ├─ models/                 # Modelos / Repositorios con consultas preparadas
-│   └─ views/                  # Vistas PHP limpias con Bootstrap
-├─ storage/
-│   └─ logs/                   # Registro de errores del sistema (database.log)
-├─ tests/
-│   ├─ smoke.php               # Prueba de humo CLI (conexión, conteo y prevención SQLi)
-│   └─ verificacion.sql        # Consultas de verificación para DBeaver
+│  ├─ 01_schema.sql
+│  ├─ 02_datos_base.sql
+│  ├─ 03_datos_historicos.sql
+│  ├─ 99_cargar_programables.sh
+│  ├─ cambios/
+│  │  └─ 01_configuracion_sistema.sql
+│  ├─ programables/
+│  │  ├─ 00_preparacion.sql
+│  │  ├─ 01_funciones.sql
+│  │  ├─ 02_disparadores.sql
+│  │  ├─ 03_cursores.sql
+│  │  ├─ 04_vistas.sql
+│  │  ├─ 05_procedimientos.sql
+│  │  ├─ 06_pruebas.sql
+│  │  └─ 07_correcciones.sql
+│  └─ verificacion/
+│     └─ verificacion.sql
+├─ django_app/
+│  ├─ .env.example
+│  ├─ .gitignore
+│  ├─ manage.py
+│  ├─ requirements.txt
+│  ├─ README.md
+│  ├─ docs/
+│  │  ├─ arquitectura.md
+│  │  └─ guion_demo.md
+│  ├─ restaurante_web/
+│  ├─ nucleo/ clientes/ mesas/ menu/ pedidos/ facturacion/ usuarios/ administracion/ inventario/ reservas/ reportes/
+│  ├─ static/
+│  ├─ templates/
+│  └─ tests/
+│     └─ test_fase0.py .. test_fase5.py
 └─ docs/
-    ├─ decisiones.md           # Registro de decisiones de arquitectura (ADR)
-    ├─ estado_requisitos.md    # Matriz de seguimiento de requisitos RF-01 a RF-11 y P1, P4, P6
-    ├─ pruebas.md              # Casos de prueba detallados y registro de evidencias
-    ├─ dificultades.md         # Registro de problemas técnicos y soluciones
-    ├─ predicciones.md         # Documentación de metodología de predicciones
-    └─ evidencias/             # Carpeta para capturas de pantalla de pruebas
-```
-# Sistema Web de Gestión de Restaurante
-
-Proyecto de la asignatura **Administración de Bases de Datos**, Universidad Técnica Estatal de Quevedo (**UTEQ**).
-
-Este sistema centraliza la gestión operativa de un restaurante: seguridad por roles, catálogo de clientes, control de mesas, menú, pedidos en tiempo real con pantalla de cocina y predicciones analíticas sobre PostgreSQL 16.
-
----
-
-## Estado del Proyecto
-
-| Fase | Módulo | Requisitos | Estado |
-|---|---|---|---|
-| Fase 0 | Entorno y conexión | Conexión PDO, schema, seed | ✅ Completado |
-| Fase 1 | Seguridad y accesos | RF-01, RF-02, RF-03 | ✅ Completado |
-| Fase 2 | Maestros | RF-04, RF-07, RF-08 | ✅ Completado |
-| Fase 3 | Pedidos y cocina | RF-09, RF-10, RF-11 | ✅ Completado |
-| Fase 4 | Predicciones | P1, P4, P6 | ✅ Completado |
-| Fase 5 | Pruebas y cierre | verificacion.sql, README, docs | ✅ Completado |
-
----
-
-## 1. Tecnologías y Versiones
-
-- **Base de Datos:** PostgreSQL 16 (desplegado en contenedor Docker).
-- **Backend:** PHP 8.2+ (CLI y servidor integrado) sin frameworks.
-- **Acceso a Datos:** PDO nativo (`pdo_pgsql`) con consultas preparadas y parametrizadas obligatorias.
-- **Frontend:** HTML5, CSS3, JavaScript Vanilla y Bootstrap 5.3 (CDN).
-- **Entorno de Trabajo:** Windows con Git Bash / Docker Desktop.
-
----
-
-## 2. Requisitos Previos
-
-1. **Docker Desktop** instalado y en ejecución.
-2. **PHP 8.2 o superior** con la extensión `pdo_pgsql` habilitada en `php.ini`.
-3. **Git** y terminal **Git Bash**.
-
----
-
-## 3. Guía de Instalación y Ejecución Paso a Paso (Git Bash)
-
-Sigue estos comandos uno por uno desde la terminal Git Bash:
-
-### Paso 1: Ingresar al directorio del proyecto
-```bash
-git clone https://github.com/jmaciasherr4/SGR-5A_GRUPO_6.git
-cd SGR-5A_GRUPO_6
-```
-
-### Paso 2: Verificar que la extensión `pdo_pgsql` esté activa en PHP
-```bash
-php -m | grep pdo_pgsql
-```
-*(Debe retornar `pdo_pgsql`. Si no aparece, asegúrate de descomentar `extension=pdo_pgsql` en tu `php.ini`).*
-
-### Paso 3: Configurar las variables de entorno
-```bash
-cp .env.example .env
-```
-
-### Paso 4: Iniciar el contenedor de PostgreSQL con Docker Compose
-```bash
-docker compose up -d
-```
-*(Si usas la versión con guión: `docker-compose up -d`).*
-
-### Paso 5: Verificar que el contenedor esté saludable (`healthy`)
-```bash
-docker compose ps
-```
-*(El contenedor `restaurante_db` debe indicar `healthy` en el puerto `5434->5432/tcp`).*
-
-### Paso 6: Ejecutar las pruebas de humo iniciales (Smoke Test)
-```bash
-php tests/smoke.php
-```
-*(Todas las comprobaciones deben mostrar `[OK]`).*
-
-### Paso 7: Iniciar el servidor web de desarrollo
-```bash
-php -S localhost:8000 -t public
-```
-
-#### Paso 8: Abrir en el navegador
-
-Aplicación:
-
-```
-http://localhost:8000
-```
-
-Verificar la conexión con la base de datos:
-
-```
-http://localhost:8000/salud
-```
-
-Inicia sesión con `admin` / `admin123`.
-
-
-## 4. Usuarios de Prueba del Sistema
-
-Todos los usuarios de demostración han sido creados en `database/02_datos_base.sql` con la siguiente contraseña de desarrollo:
-
-- **Contraseña universal de desarrollo:** `admin123`
-
-| Usuario | Rol | Módulos accesibles |
-|---|---|---|
-| `admin` | Administrador | Todos: Usuarios, Clientes, Mesas, Menú, Pedidos, Cocina, **Predicciones** |
-| `mesero1` | Mesero | Clientes, Mesas (ver/estado), Menú (consulta), Pedidos (crear/modificar) |
-| `cajero1` | Cajero | — (acceso base; módulo de facturación fuera de alcance en esta etapa) |
-| `cocinero1` | Cocinero | Menú (consulta), **Pantalla de Cocina** (ver y avanzar estados) |
-
----
-
-## 5. Módulos Implementados
-
-| Módulo | URL | Rol(es) | Descripción |
-|---|---|---|---|
-| Login / Logout | `/login` | Todos | Autenticación con bcrypt y control de sesión |
-| Panel | `/panel` | Todos | Redirección según rol |
-| Usuarios | `/usuarios` | Administrador | CRUD con baja lógica |
-| Clientes | `/clientes` | Admin, Mesero | CRUD con validación de cédula 10 dígitos |
-| Mesas | `/mesas` | Admin (CRUD), Mesero (ver/estado) | Control de zonas, capacidad y estado |
-| Menú | `/menu` | Admin (CRUD), Mesero/Cocinero (consulta) | Platos y categorías con baja lógica |
-| Pedidos | `/pedidos` | Admin, Mesero | Crear, ver, editar (solo pendiente), cancelar |
-| Pantalla de Cocina | `/cocina` | Admin, Cocinero | Kanban con auto-refresh JSON cada 3 s |
-| **Predicciones** | `/predicciones` | **Administrador** | P1 (horas), P4 (platos), P6 (ventas) con Chart.js |
-| Verificación | `/salud` | Todos | Estado de conexión a BD |
-
----
-
-## 5. Cómo Probar en Tableta u Otro Dispositivo de la Misma Red
-
-Para evaluar el diseño responsivo táctil en una tableta (768–1024 px) o teléfono:
-
-### Paso 1: Conocer la dirección IP local de tu laptop
-En Git Bash ejecuta:
-```bash
-ipconfig | grep -i "IPv4"
-```
-*(Ejemplo de IP obtenida: `192.168.100.25`).*
-
-### Paso 2: Iniciar el servidor escuchando en todas las interfaces de red
-```bash
-php -S 0.0.0.0:8000 -t public
-```
-
-### Paso 3: Acceder desde la tableta
-En el navegador de la tableta conectada a la misma red Wi-Fi, abre:
-```
-http://192.168.100.25:8000/salud
+   ├─ decisiones.md
+   ├─ dificultades.md
+   ├─ estado_requisitos.md
+   ├─ predicciones.md
+   ├─ pruebas.md
+   └─ diseno_figma/
 ```
 
 ---
 
-## 6. Cómo Reiniciar la Base de Datos desde Cero
+## 11. Documentación adicional
 
-Si necesitas limpiar completamente la base de datos y volver a ejecutar todos los scripts de inicialización (`01_schema.sql`, `02_datos_base.sql`, `03_datos_historicos.sql`):
-
-```bash
-docker compose down -v
-```
-
-```bash
-docker compose up -d
-```
-
-*(El parámetro `-v` destruye el volumen `restaurante_pgdata`, permitiendo que `/docker-entrypoint-initdb.d` vuelva a inicializar los datos).*
+- **Documentación detallada de la aplicación Django:** [django_app/README.md](django_app/README.md)
+- **Arquitectura técnica y diagramas Mermaid:** [django_app/docs/arquitectura.md](django_app/docs/arquitectura.md)
+- **Guion de demostración en vivo:** [django_app/docs/guion_demo.md](django_app/docs/guion_demo.md)
+- **Documentación académica y registro histórico:**
+  - [docs/decisiones.md](docs/decisiones.md)
+  - [docs/dificultades.md](docs/dificultades.md)
+  - [docs/estado_requisitos.md](docs/estado_requisitos.md)
+  - [docs/pruebas.md](docs/pruebas.md)
+  - [docs/predicciones.md](docs/predicciones.md)
 
 ---
 
-## 7. Estructura de Carpetas
+## 12. Historia del proyecto
 
-```
-/
-├─ docker-compose.yml          # Definición del contenedor PostgreSQL 16 (puerto 5434)
-├─ Dockerfile.web              # Imagen PHP opcional para contenedor web
-├─ .env.example                # Plantilla de variables de entorno
-├─ .env                        # Variables locales activas (ignorado en git)
-├─ .gitignore                  # Exclusiones de Git
-├─ .gitattributes              # Normalización de saltos de línea LF
-├─ README.md                   # Documentación principal e instrucciones
-├─ database/
-│   ├─ 01_schema.sql           # Tablas, claves primarias, foráneas (RESTRICT), checks e índices
-│   ├─ 02_datos_base.sql       # Roles, usuarios de prueba (bcrypt), menú, mesas, ingredientes
-│   ├─ 03_datos_historicos.sql # 6 semanas de pedidos y facturas deterministas para predicciones
-│   └─ cambios/                # Migraciones y alteraciones futuras numeradas
-├─ public/
-│   ├─ index.php               # Front controller principal del sistema
-│   └─ assets/
-│       ├─ css/app.css         # Estilos base, áreas táctiles >=44px, responsividad
-│       └─ js/                 # Scripts JS vanilla
-├─ src/
-│   ├─ bootstrap.php           # Autocargador PSR-4, zona horaria y carga de entorno
-│   ├─ config/
-│   │   └─ database.php        # Configuración de conexión PDO
-│   ├─ core/
-│   │   ├─ Database.php        # Singleton PDO con ERRMODE_EXCEPTION y logs de error
-│   │   ├─ Router.php          # Enrutador simple GET/POST
-│   │   └─ Env.php             # Lector simple de archivo .env
-│   ├─ controllers/            # Controladores del sistema
-│   ├─ models/                 # Modelos / Repositorios con consultas preparadas
-│   └─ views/                  # Vistas PHP limpias con Bootstrap
-├─ storage/
-│   └─ logs/                   # Registro de errores del sistema (database.log)
-├─ tests/
-│   ├─ smoke.php               # Prueba de humo CLI (conexión, conteo y prevención SQLi)
-│   └─ verificacion.sql        # Consultas de verificación para DBeaver
-└─ docs/
-    ├─ decisiones.md           # Registro de decisiones de arquitectura (ADR)
-    ├─ estado_requisitos.md    # Matriz de seguimiento de requisitos RF-01 a RF-11 y P1, P4, P6
-    ├─ pruebas.md              # Casos de prueba detallados y registro de evidencias
-    ├─ dificultades.md         # Registro de problemas técnicos y soluciones
-    ├─ predicciones.md         # Documentación de metodología de predicciones
-    └─ evidencias/             # Carpeta para capturas de pantalla de pruebas
-```
+La primera versión funcional de este sistema se desarrolló inicialmente en **PHP 8.2** sin frameworks sobre PostgreSQL 16 y posteriormente fue reconstruida por completo en **Django** para integrar los 50 elementos programables de la base de datos y las vistas unificadas de interfaz. Ese código PHP inicial permanece disponible en el **historial de Git** de este repositorio (commits anteriores) como respaldo histórico.
+
+---
+
+## 13. Autores y contexto académico
+
+- **Autores:**
+  - ALCIVAR VELEZ ANDERSON ADONIS
+  - ARTEAGA ALAVA DANELA DAYANA
+  - MACIAS HERRERA JOSTHYN ESTEBAN
+  - RIZZO VELEZ EDSON NAGIB
+- **Institución:** Universidad Técnica Estatal de Quevedo (UTEQ)
+- **Facultad y carrera:** Facultad de Ciencias de la Computación — Ingeniería de Software
+- **Curso y asignatura:** Quinto semestre, paralelo A — Administración de Base de Datos
+- **Docente:** CORDERO BAZURTO JOSE STEVEN

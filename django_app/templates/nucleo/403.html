@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}403 - Acceso denegado{% endblock %}
+
+{% block layout %}
+<main class="min-vh-100 d-flex align-items-center justify-content-center px-3 py-5" style="background:var(--sgr-fondo);">
+    <section class="sgr-error-card text-center">
+        {% if config.logo_url %}
+            <img src="{{ config.logo_url }}" alt="Logo" class="sgr-error-logo mx-auto mb-4">
+        {% else %}
+            <img src="{% static 'img/logo_SGR.png' %}" alt="SGR" class="sgr-error-logo mx-auto mb-4">
+        {% endif %}
+
+        <div class="mb-4">
+            <span class="sgr-error-badge-icon" style="background:var(--sgr-error-bg);color:var(--sgr-error);">
+                <i class="bi bi-lock"></i>
+            </span>
+        </div>
+
+        <p class="fw-bold mb-2" style="font-size:54px;line-height:1;letter-spacing:-0.04em;color:var(--sgr-error);">403</p>
+        <h1 class="h4 fw-bold mb-3">Acceso denegado</h1>
+
+        {% if request.usuario %}
+            <p class="text-muted small mx-auto mb-4" style="max-width:410px;line-height:1.7;">
+                Tu rol actual es <strong>{{ request.usuario.rol_etiqueta }}</strong>, pero este módulo requiere permiso de:
+                <span class="sgr-pill neutro ms-1">{{ roles_requeridos|default:"Administrador" }}</span>
+            </p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a href="{{ ruta_inicio|default:'/panel/' }}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center">
+                    Volver al inicio
+                </a>
+                <form action="{% url 'logout' %}" method="POST" class="d-inline m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Cerrar sesión</span>
+                    </button>
+                </form>
+            </div>
+        {% else %}
+            <p class="text-muted small mx-auto mb-4" style="max-width:410px;line-height:1.7;">
+                Tu sesión no está activa o ha expirado. Inicia sesión para continuar.
+            </p>
+            <a href="{% url 'login' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center">
+                Ir a iniciar sesión
+            </a>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

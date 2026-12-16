@@ -1,4 +1,8 @@
-# Documentación del Módulo de Predicciones — Fase 4
+> [!NOTE]
+> Este documento registra la etapa inicial del proyecto (versión PHP). La aplicación vigente es la de `django_app/`.
+> Para consultar la cobertura actual de analítica, gráficos y proyecciones en PostgreSQL dentro de Django, revisa `django_app/reportes/views.py` y [`docs/estado_requisitos.md`](estado_requisitos.md).
+
+# Documentación del Módulo de Predicciones — Fase 4 (Etapa PHP)
 
 Materia: **Administración de Bases de Datos (UTEQ)**  
 Proyecto: **Sistema Web de Gestión de Restaurante**
@@ -6,13 +10,13 @@ Proyecto: **Sistema Web de Gestión de Restaurante**
 > [!NOTE]
 > Todos los datos mostrados en este módulo provienen del conjunto de demostración
 > generado con `setseed(0.42)` en `03_datos_historicos.sql`.
-> La etiqueta **"Datos de demostración"** es visible en cada sección de la interfaz.
+> La etiqueta **"Datos de demostración"** era visible en cada sección de la interfaz de la etapa PHP.
 
 ---
 
 ## Metodología General
 
-El sistema implementa predicciones basadas en el **promedio de las últimas 4 semanas
+El sistema implementaba predicciones basadas en el **promedio de las últimas 4 semanas
 del mismo día de la semana** relativo a la fecha objetivo seleccionada por el administrador.
 
 | Criterio | Detalle |
@@ -22,7 +26,7 @@ del mismo día de la semana** relativo a la fecha objetivo seleccionada por el a
 | Fuente de datos | Tabla `pedido` con `estado = 'entregado'` |
 | Implementación SQL | CTEs parametrizadas con PDO (sin concatenación) |
 | Alerta de suficiencia | Se muestra si hay menos de 4 semanas disponibles |
-| Visualización | Chart.js 4.4.3 (CDN, solo en este módulo) |
+| Visualización | Chart.js 4.4.3 (CDN) |
 
 ---
 
@@ -62,7 +66,7 @@ ORDER BY h.hora;
 ```
 
 **Visualización:** Gráfico de barras verticales. Franjas pico (12–14 h y 19–21 h)
-se resaltan en verde; el resto en azul.
+se resaltaban en verde; el resto en azul.
 
 ---
 
@@ -130,7 +134,7 @@ FROM ventas_por_dia;
 
 ---
 
-## Archivos Implementados (Fase 4)
+## Archivos de la etapa PHP (disponibles en historial de Git)
 
 | Archivo | Rol |
 |---|---|
@@ -138,10 +142,3 @@ FROM ventas_por_dia;
 | `src/controllers/PrediccionController.php` | Selector de fecha, 3 llamadas al modelo, render de vista |
 | `src/views/predicciones/index.php` | Panel completo con Chart.js; etiqueta "Datos de demostración" |
 | `public/index.php` | Ruta `GET /predicciones` → `PrediccionController::index` |
-
----
-
-## Otras Predicciones (Fuera de Alcance en esta Etapa)
-
-Las predicciones de los grupos A, B y el resto de C, D, E quedan documentadas
-como trabajo futuro según los lineamientos de la rúbrica docente.

@@ -1,0 +1,13 @@
+# Entorno virtual
+.venv/
+
+# Variables de entorno reales
+.env
+
+# Archivos multimedia subidos por el usuario
+media/
+
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3

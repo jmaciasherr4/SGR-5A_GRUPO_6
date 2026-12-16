@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+
+{% block title %}Configuración del sitio - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Administración</div>
+        <h1 class="h3 fw-bold mb-1">Configuración del sistema</h1>
+        <p class="text-muted small mb-0">
+            Personaliza textos, imágenes, colores, parámetros operativos y tarjetas visibles en la landing pública.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'administracion_catalogos' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-tags"></i>
+            <span>Catálogos (recetas y días)</span>
+        </a>
+        <a href="{% url 'landing' %}" target="_blank" rel="noopener noreferrer" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-box-arrow-up-right"></i>
+            <span>Ver landing</span>
+        </a>
+    </div>
+</div>
+
+<!-- Navegación por pestañas de grupos + tarjetas de la landing (16_configuración / 17_configuración) -->
+<div class="sgr-card p-2 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        {% for g_key, g_nombre, g_icono in grupos %}
+            <a href="{% url 'configuracion_sistema' %}?tab={{ g_key }}"
+               class="btn {% if tab == g_key %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3 d-inline-flex align-items-center gap-2">
+                <i class="bi {{ g_icono }}"></i>
+                <span>{{ g_nombre }}</span>
+            </a>
+        {% endfor %}
+        <a href="{% url 'configuracion_sistema' %}?tab=modulos"
+           class="btn {% if tab == 'modulos' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-grid-1x2"></i>
+            <span>Tarjetas de la landing</span>
+        </a>
+    </div>
+</div>
+
+{% if tab == 'modulos' %}
+    <!-- PESTAÑA 10: TARJETAS DE MÓDULOS DE LA LANDING -->
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            <div class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Tarjetas de módulos (landing pública)</h2>
+                        <div class="text-muted small">Controla el orden, ícono, texto y visibilidad de cada tarjeta en la portada.</div>
+                    </div>
+                    <span class="badge rounded-pill px-3 py-2" style="background:#eceff7;color:var(--sgr-primario);">
+                        {{ modulos_landing|length }} tarjetas
+                    </span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead style="background:var(--sgr-fondo);">
+                            <tr class="text-muted text-uppercase" style="font-size:11px;letter-spacing:0.05em;">
+                                <th class="ps-4 py-3">Orden</th>
+                                <th class="py-3">Tarjeta</th>
+                                <th class="py-3">Estado</th>
+                                <th class="pe-4 py-3 text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in modulos_landing %}
+                                <tr>
+                                    <td class="ps-4 py-3">
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <span class="fw-bold me-1">{{ m.orden }}</span>
+                                            <form action="{% url 'landing_modulo_orden' m.id %}" method="POST" class="d-inline m-0">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="direccion" value="subir">
+                                                <button type="submit" class="btn btn-sgr-secundario px-2" title="Subir orden" aria-label="Subir orden de {{ m.titulo }}" {% if forloop.first %}disabled{% endif %}>
+                                                    <i class="bi bi-arrow-up"></i>
+                                                </button>
+                                            </form>
+                                            <form action="{% url 'landing_modulo_orden' m.id %}" method="POST" class="d-inline m-0">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="direccion" value="bajar">
+                                                <button type="submit" class="btn btn-sgr-secundario px-2" title="Bajar orden" aria-label="Bajar orden de {{ m.titulo }}" {% if forloop.last %}disabled{% endif %}>
+                                                    <i class="bi bi-arrow-down"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                    <td class="py-3">
+                                        <div class="d-flex align-items-start gap-3">
+                                            <span class="sgr-kpi-icon flex-shrink-0"><i class="bi {{ m.icono }}"></i></span>
+                                            <div>
+                                                <div class="fw-semibold">{{ m.titulo }}</div>
+                                                <div class="small text-muted">{{ m.descripcion }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if m.visible %}
+                                            <span class="sgr-pill libre">Visible</span>
+                                        {% else %}
+                                            <span class="sgr-pill neutro">Oculta</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="pe-4 text-end">
+                                        <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+                                            <form action="{% url 'landing_modulo_visibilidad' m.id %}" method="POST" class="d-inline m-0">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-1">
+                                                    <i class="bi {% if m.visible %}bi-eye-slash{% else %}bi-eye{% endif %}"></i>
+                                                    <span>{% if m.visible %}Ocultar{% else %}Mostrar{% endif %}</span>
+                                                </button>
+                                            </form>
+                                            <a href="{% url 'landing_modulo_editar' m.id %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-pencil"></i>
+                                                <span>Editar</span>
+                                            </a>
+                                            <form action="{% url 'landing_modulo_eliminar' m.id %}" method="POST" class="d-inline m-0"
+                                                  onsubmit="return confirm('¿Eliminar la tarjeta «{{ m.titulo|escapejs }}»?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sgr-secundario text-danger px-3" title="Eliminar tarjeta" aria-label="Eliminar {{ m.titulo }}">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-5">No hay tarjetas registradas aún.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <form method="POST" action="{% url 'landing_modulo_crear' %}" class="sgr-card p-4">
+                {% csrf_token %}
+                <h2 class="h6 fw-bold mb-1">Nueva tarjeta de módulo</h2>
+                <p class="text-muted small mb-3">Aparecerá en la sección Funciones de la landing si está visible.</p>
+
+                <div class="mb-3">
+                    <label for="{{ modulo_form.titulo.id_for_label }}" class="form-label fw-semibold small">{{ modulo_form.titulo.label }} *</label>
+                    {{ modulo_form.titulo }}
+                </div>
+                <div class="mb-3">
+                    <label for="{{ modulo_form.descripcion.id_for_label }}" class="form-label fw-semibold small">{{ modulo_form.descripcion.label }} *</label>
+                    {{ modulo_form.descripcion }}
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-sm-7">
+                        <label for="{{ modulo_form.icono.id_for_label }}" class="form-label fw-semibold small">{{ modulo_form.icono.label }}</label>
+                        {{ modulo_form.icono }}
+                    </div>
+                    <div class="col-12 col-sm-5">
+                        <label for="{{ modulo_form.orden.id_for_label }}" class="form-label fw-semibold small">{{ modulo_form.orden.label }}</label>
+                        {{ modulo_form.orden }}
+                    </div>
+                </div>
+                <div class="form-check form-switch mb-4">
+                    {{ modulo_form.visible }}
+                    <label class="form-check-label small fw-semibold" for="{{ modulo_form.visible.id_for_label }}">
+                        {{ modulo_form.visible.label }}
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-sgr-primario w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                    <i class="bi bi-plus-circle"></i>
+                    <span>Agregar tarjeta</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+{% else %}
+    <!-- PESTAÑA DE CONFIGURACIÓN POR GRUPO (generada desde tabla configuracion) -->
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            <form method="POST"
+                  action="{% url 'configuracion_sistema' %}?tab={{ tab }}"
+                  enctype="multipart/form-data"
+                  class="sgr-card p-4">
+                {% csrf_token %}
+                <input type="hidden" name="grupo" value="{{ tab }}">
+
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0 text-capitalize">Sección: {{ tab }}</h2>
+                        <div class="text-muted small">Los cambios se aplican de inmediato en toda la aplicación.</div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-4">
+                    {% for campo in campos_grupo %}
+                        <div>
+                            <label for="id_cfg_{{ campo.clave }}" class="form-label fw-semibold small">
+                                {{ campo.etiqueta }}
+                            </label>
+
+                            {% if campo.tipo == 'texto_largo' %}
+                                <textarea id="id_cfg_{{ campo.clave }}"
+                                          name="cfg_{{ campo.clave }}"
+                                          rows="3"
+                                          class="form-control">{{ campo.valor }}</textarea>
+
+                            {% elif campo.tipo == 'numero' %}
+                                <input type="number"
+                                       step="any"
+                                       id="id_cfg_{{ campo.clave }}"
+                                       name="cfg_{{ campo.clave }}"
+                                       value="{{ campo.valor }}"
+                                       class="form-control"
+                                       style="max-width:220px;"
+                                       required>
+
+                            {% elif campo.tipo == 'color' %}
+                                <div class="d-flex align-items-center gap-3 flex-wrap">
+                                    <input type="color"
+                                           id="picker_{{ campo.clave }}"
+                                           value="{{ campo.valor }}"
+                                           class="form-control form-control-color p-1"
+                                           style="width:56px;height:44px;"
+                                           data-sync-hex="id_cfg_{{ campo.clave }}"
+                                           aria-label="Selector visual para {{ campo.etiqueta }}">
+                                    <input type="text"
+                                           id="id_cfg_{{ campo.clave }}"
+                                           name="cfg_{{ campo.clave }}"
+                                           value="{{ campo.valor }}"
+                                           pattern="^#[0-9a-fA-F]{6}$"
+                                           maxlength="7"
+                                           class="form-control font-monospace sgr-input-hex"
+                                           style="max-width:150px;"
+                                           data-sync-picker="picker_{{ campo.clave }}"
+                                           required>
+                                    <span class="small text-muted">Formato <code>#RRGGBB</code></span>
+                                </div>
+
+                            {% elif campo.tipo == 'imagen' %}
+                                <div class="rounded-4 border p-3 d-flex align-items-center gap-3 flex-wrap" style="background:var(--sgr-fondo);">
+                                    {% if campo.media_url %}
+                                        <img src="{{ campo.media_url }}"
+                                             alt="{{ campo.etiqueta }}"
+                                             class="rounded-3 border bg-white"
+                                             style="width:84px;height:84px;object-fit:cover;">
+                                    {% else %}
+                                        <div class="rounded-3 border bg-white d-flex align-items-center justify-content-center text-muted"
+                                             style="width:84px;height:84px;">
+                                            <i class="bi bi-image fs-3"></i>
+                                        </div>
+                                    {% endif %}
+
+                                    <div class="flex-grow-1" style="min-width:220px;">
+                                        <input type="file"
+                                               id="id_cfg_{{ campo.clave }}"
+                                               name="cfg_{{ campo.clave }}"
+                                               accept="image/png,image/jpeg,image/webp"
+                                               class="form-control mb-2">
+                                        <div class="small text-muted">PNG, JPG o WEBP · máximo 2 MB.</div>
+                                        {% if campo.media_url %}
+                                            <div class="form-check mt-2">
+                                                <input class="form-check-input" type="checkbox" value="1" id="quitar_{{ campo.clave }}" name="quitar_{{ campo.clave }}">
+                                                <label class="form-check-label small text-danger" for="quitar_{{ campo.clave }}">
+                                                    Quitar imagen actual y usar predeterminada
+                                                </label>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                            {% elif campo.tipo == 'booleano' %}
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="id_cfg_{{ campo.clave }}"
+                                           name="cfg_{{ campo.clave }}"
+                                           {% if campo.valor == 'true' or campo.valor == '1' %}checked{% endif %}>
+                                </div>
+
+                            {% else %}
+                                <input type="text"
+                                       id="id_cfg_{{ campo.clave }}"
+                                       name="cfg_{{ campo.clave }}"
+                                       value="{{ campo.valor }}"
+                                       class="form-control">
+                            {% endif %}
+                        </div>
+                    {% empty %}
+                        <p class="text-muted mb-0">No hay claves registradas en este grupo.</p>
+                    {% endfor %}
+                </div>
+
+                {% if campos_grupo %}
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <button type="submit" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check2-circle"></i>
+                            <span>Guardar cambios</span>
+                        </button>
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Panel derecho de vista previa / referencia rápida -->
+        <div class="col-12 col-xl-4 d-grid gap-4">
+            <div class="sgr-card p-4">
+                <div class="sgr-eyebrow mb-2">Vista previa actual</div>
+                <div class="rounded-4 p-3 border mb-3" style="background:var(--sgr-fondo);">
+                    <div class="fw-bold">{{ config.nombre_restaurante }}</div>
+                    <div class="small text-muted mb-2">{{ config.eslogan }}</div>
+                    <span class="btn btn-sgr-primario btn-sm px-3" style="min-height:36px;">
+                        {{ config.landing_boton }}
+                    </span>
+                </div>
+                <div class="small text-muted">
+                    <strong>Parámetros activos:</strong><br>
+                    IVA: {{ config.iva_porcentaje }}% · Alerta cocina: {{ config.minutos_alerta_pedido }} min · Proyección stock: {{ config.dias_proyeccion_stock }} días.
+                </div>
+            </div>
+
+            <div class="sgr-card p-4">
+                <h3 class="h6 fw-bold mb-2">Paleta aplicada</h3>
+                <div class="d-grid gap-2 small">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>Primario</span>
+                        <span class="badge border text-dark font-monospace" style="background:{{ config.color_primario }};color:#fff !important;">{{ config.color_primario }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>Oscuro</span>
+                        <span class="badge border font-monospace" style="background:{{ config.color_oscuro }};color:#fff !important;">{{ config.color_oscuro }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>Acento</span>
+                        <span class="badge border font-monospace" style="background:{{ config.color_acento }};color:#fff !important;">{{ config.color_acento }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>Fondo</span>
+                        <span class="badge border text-dark font-monospace" style="background:{{ config.color_fondo }};">{{ config.color_fondo }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+  document.querySelectorAll("input[type='color'][data-sync-hex]").forEach(function (picker) {
+    const target = document.getElementById(picker.getAttribute("data-sync-hex"));
+    if (!target) return;
+    picker.addEventListener("input", function () {
+      target.value = picker.value.toUpperCase();
+    });
+  });
+  document.querySelectorAll(".sgr-input-hex[data-sync-picker]").forEach(function (hexInput) {
+    const picker = document.getElementById(hexInput.getAttribute("data-sync-picker"));
+    if (!picker) return;
+    hexInput.addEventListener("input", function () {
+      if (/^#[0-9a-fA-F]{6}$/.test(hexInput.value.trim())) {
+        picker.value = hexInput.value.trim();
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

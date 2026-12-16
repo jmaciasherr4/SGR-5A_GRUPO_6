@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Panel Principal - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Resumen de cuenta y operación</div>
+        <h1 class="h3 fw-bold mb-1">Panel principal</h1>
+        <p class="text-muted small mb-0">
+            Bienvenido(a), <strong>{{ request.usuario.nombre_completo }}</strong> · Rol activo:
+            <span class="badge rounded-pill px-3 py-1" style="background:#eceff7;color:var(--sgr-primario);">
+                {{ request.usuario.rol_etiqueta }}
+            </span>
+        </p>
+    </div>
+</div>
+
+<!-- 4 Indicadores principales alimentados desde PostgreSQL -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon amarillo">
+                <i class="bi bi-fire"></i>
+            </div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Pedidos activos</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ indicadores.pedidos_activos }}</span>
+                    <span class="text-muted" style="font-size:11px;">En cocina</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon verde">
+                <i class="bi bi-cash-coin"></i>
+            </div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Ventas de hoy</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">${{ indicadores.ventas_hoy|floatformat:2 }}</span>
+                    <span class="text-muted" style="font-size:11px;">USD</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon azul">
+                <i class="bi bi-grid"></i>
+            </div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Mesas libres / ocupadas</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ indicadores.mesas_libres }} / {{ indicadores.mesas_ocupadas }}</span>
+                    <span class="text-muted" style="font-size:11px;">de {{ indicadores.mesas_total }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon {% if indicadores.ingredientes_riesgo > 0 %}rojo{% else %}teal{% endif %}">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Ingredientes en riesgo</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-4 fw-bold">{{ indicadores.ingredientes_riesgo }}</span>
+                    <span class="text-muted" style="font-size:11px;">Stock crítico/bajo</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Distribución inspirada en 14_panel_caja.png: perfil conectado + módulos permitidos -->
+<div class="row g-4 align-items-start">
+    <div class="col-12 col-lg-4 d-grid gap-4">
+        <section class="sgr-hero-metric">
+            <div class="position-relative" style="z-index:1;">
+                <div class="text-uppercase fw-semibold mb-3" style="font-size:10px;letter-spacing:0.13em;opacity:0.78;">
+                    Perfil conectado
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                         style="width:56px;height:56px;background:rgba(255,255,255,0.2);font-size:19px;">
+                        {{ request.usuario.iniciales }}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="fw-bold fs-6 lh-sm">{{ request.usuario.nombre_completo }}</div>
+                        <div class="small" style="opacity:0.85;">@{{ request.usuario.username }}</div>
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                            <span class="badge rounded-pill px-3 py-1" style="background:rgba(255,255,255,0.2);font-weight:600;">
+                                {{ request.usuario.rol_etiqueta }}
+                            </span>
+                            <span class="small" style="color:#a7f3d0;">● Activo</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="sgr-card p-4">
+            <h2 class="h6 fw-bold mb-1">Datos de sesión activa</h2>
+            <p class="text-muted small mb-3">Información de acceso actual</p>
+
+            <div class="d-grid gap-2">
+                <div class="rounded-4 border p-3 d-flex align-items-center gap-3" style="background:var(--sgr-fondo);">
+                    <span class="sgr-stat-icon lila" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-person-vcard"></i></span>
+                    <div>
+                        <div class="text-muted" style="font-size:11px;">Documento de identidad</div>
+                        <div class="fw-semibold small font-monospace">{{ request.usuario.documento }}</div>
+                    </div>
+                </div>
+                <div class="rounded-4 border p-3 d-flex align-items-center gap-3" style="background:var(--sgr-fondo);">
+                    <span class="sgr-stat-icon verde" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-shield-check"></i></span>
+                    <div>
+                        <div class="text-muted" style="font-size:11px;">Estado de cuenta</div>
+                        <div class="fw-semibold small text-success">Activo</div>
+                    </div>
+                </div>
+                <div class="rounded-4 border p-3 d-flex align-items-center gap-3" style="background:var(--sgr-fondo);">
+                    <span class="sgr-stat-icon teal" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-clock"></i></span>
+                    <div>
+                        <div class="text-muted" style="font-size:11px;">Zona horaria operativa</div>
+                        <div class="fw-semibold small">America/Guayaquil (USD)</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-12 col-lg-8">
+        <div class="sgr-card p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">Módulos disponibles para {{ request.usuario.rol_etiqueta }}</h2>
+                    <p class="text-muted small mb-0">Solo se muestran las secciones autorizadas para tu perfil.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                {% for item in request.menu_navegacion %}
+                    {% if item.clave != 'panel' %}
+                        <div class="col-12 col-sm-6">
+                            <a href="{{ item.url }}" class="sgr-module-tile">
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="sgr-stat-icon lila" style="width:42px;height:42px;font-size:18px;">
+                                        <i class="bi {{ item.icono }}"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-dark">{{ item.titulo }}</div>
+                                        <div class="text-muted" style="font-size:11px;">Ir al módulo <i class="bi bi-arrow-right"></i></div>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

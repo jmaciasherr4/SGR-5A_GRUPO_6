@@ -1,3 +1,11 @@
+# ============================================================================
+# Infraestructura PostgreSQL 16 para el Sistema de Gestión de Restaurante (SGR)
+# Nota: los scripts montados desde ./database solo se ejecutan cuando el
+# volumen restaurante_pgdata está vacío (primer arranque). En ese primer
+# inicio, 99_cargar_programables.sh carga automáticamente los scripts de
+# las subcarpetas database/cambios/ y database/programables/.
+# ============================================================================
+
 services:
   db:
     image: postgres:16-alpine
@@ -6,7 +14,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_DATABASE:-restaurante}
       POSTGRES_USER: ${DB_USERNAME:-restaurante_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-restaurante_pass}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cambia_esta_clave}
       TZ: America/Guayaquil
     ports:
       - "${DB_PORT:-5434}:5432"
@@ -19,24 +27,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-
-  web:
-    profiles: ["web"]
-    build:
-      context: .
-      dockerfile: Dockerfile.web
-    container_name: restaurante_web
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-    volumes:
-      - .:/var/www/html
-    environment:
-      DB_HOST: db
-      DB_PORT: 5432
-    depends_on:
-      db:
-        condition: service_healthy
 
 volumes:
   restaurante_pgdata:

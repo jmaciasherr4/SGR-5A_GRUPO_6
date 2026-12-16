@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Pedido #{{ pedido.id }} - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Operación</div>
+        <h1 class="h3 fw-bold mb-1">Pedido #{{ pedido.id }}</h1>
+        <p class="text-muted small mb-0">Detalle de platos, modificación en pendiente e historial de estados.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'pedidos_lista' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-arrow-left"></i>
+            <span>Volver</span>
+        </a>
+        {% if puede_entregar %}
+            <form action="{% url 'pedidos_entregar' pedido.id %}" method="POST" class="d-inline m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check2-circle"></i>
+                    <span>Marcar entregado</span>
+                </button>
+            </form>
+        {% endif %}
+        {% if es_pendiente %}
+            <form action="{% url 'pedidos_cancelar' pedido.id %}" method="POST" class="d-inline m-0"
+                  onsubmit="return confirm('¿Cancelar el pedido #{{ pedido.id }}?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sgr-danger-soft px-4 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-x-circle"></i>
+                    <span>Cancelar pedido</span>
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tarjetas superiores de resumen (11_pedido_detalle.png) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon lila"><i class="bi bi-shop"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Destino</div>
+                <div class="fw-bold">
+                    {% if pedido.tipo == 'mesa' and pedido.mesa %}Mesa {{ pedido.mesa.numero|stringformat:"02d" }}{% else %}Para llevar{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon azul"><i class="bi bi-people"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Comensales</div>
+                <div class="fw-bold">{{ pedido.num_comensales }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon verde"><i class="bi bi-person"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Mesero</div>
+                <div class="fw-bold small">{{ pedido.usuario.persona.nombres }} {{ pedido.usuario.persona.apellidos }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon teal"><i class="bi bi-clock"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Creado en</div>
+                <div class="fw-bold small">{{ pedido.creado_en|date:"d/m/Y H:i" }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- Detalle de ítems -->
+    <div class="col-12 col-xl-8">
+        <div class="sgr-card overflow-hidden mb-4">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Detalle del pedido</h2>
+                    <div class="text-muted" style="font-size:11px;">{{ detalles|length }} plato(s) · {{ total_unidades }} unidad(es)</div>
+                </div>
+                <span class="fs-5 fw-bold font-monospace" style="color:var(--sgr-primario);">Total: ${{ pedido.total|floatformat:2 }}</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead style="background:var(--sgr-fondo);">
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="ps-4 py-3">Plato</th>
+                            <th class="py-3 text-center">Cantidad</th>
+                            <th class="py-3 text-end">Precio unitario</th>
+                            <th class="py-3 text-end pe-4">Subtotal</th>
+                            {% if es_pendiente %}<th class="py-3 pe-4 text-end">Editar</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in detalles %}
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-semibold">{{ item.plato_nombre }}</div>
+                                    <div class="text-muted" style="font-size:11px;">{{ item.categoria_nombre }}</div>
+                                </td>
+                                <td class="text-center fw-bold">{{ item.cantidad }}</td>
+                                <td class="text-end font-monospace small">${{ item.precio_unitario|floatformat:2 }}</td>
+                                <td class="text-end font-monospace fw-bold pe-4">${{ item.subtotal|floatformat:2 }}</td>
+                                {% if es_pendiente %}
+                                    <td class="pe-4 text-end">
+                                        <div class="d-inline-flex gap-1 align-items-center">
+                                            <form action="{% url 'pedidos_item_cantidad' pedido.id item.id %}" method="POST" class="d-inline-flex gap-1 m-0">
+                                                {% csrf_token %}
+                                                <input type="number" name="cantidad" value="{{ item.cantidad }}" min="1" max="99" class="form-control form-control-sm text-center" style="width:62px;">
+                                                <button type="submit" class="btn btn-sgr-secundario btn-sm px-2" title="Actualizar cantidad">
+                                                    <i class="bi bi-check-lg"></i>
+                                                </button>
+                                            </form>
+                                            <form action="{% url 'pedidos_item_eliminar' pedido.id item.id %}" method="POST" class="m-0">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm px-2"
+                                                        style="background:var(--sgr-error-bg);color:var(--sgr-error);border:1px solid #f6d4d4;border-radius:12px;"
+                                                        title="Quitar ítem">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                {% endif %}
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">El pedido no tiene platos asignados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if es_pendiente %}
+                <div class="p-4 border-top" style="background:var(--sgr-fondo);">
+                    <h3 class="h6 fw-bold mb-3">Agregar plato al pedido pendiente</h3>
+                    <form action="{% url 'pedidos_item_agregar' pedido.id %}" method="POST" class="row g-2 align-items-end">
+                        {% csrf_token %}
+                        <div class="col-12 col-md-7">
+                            <label for="plato_id" class="form-label small fw-semibold">Plato activo</label>
+                            <select name="plato_id" id="plato_id" class="form-select" required>
+                                <option value="">— Seleccionar plato —</option>
+                                {% for pa in platos_activos %}
+                                    <option value="{{ pa.id }}">{{ pa.nombre }} (${{ pa.precio|floatformat:2 }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label for="cant_agregar" class="form-label small fw-semibold">Cant.</label>
+                            <input type="number" name="cantidad" id="cant_agregar" value="1" min="1" max="99" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <button type="submit" class="btn btn-sgr-primario w-100">Agregar</button>
+                        </div>
+                    </form>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Historial de estados (11_pedido_detalle.png) -->
+    <div class="col-12 col-xl-4">
+        <div class="sgr-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Historial de estados</h2>
+                    <div class="text-muted" style="font-size:11px;">Registrado por <code>trg_pedido_historial</code></div>
+                </div>
+                <span class="sgr-pill {% if pedido.estado == 'entregado' %}libre{% elif pedido.estado == 'cancelado' %}ocupada{% elif pedido.estado == 'pendiente' %}reservada{% else %}neutro{% endif %}">
+                    {{ pedido.estado }}
+                </span>
+            </div>
+
+            <div class="sgr-timeline">
+                {% for h in historial %}
+                    <div class="sgr-timeline-item">
+                        <span class="sgr-timeline-dot {% if h.estado == 'cancelado' %}cancelado{% elif h.estado == 'pendiente' %}alerta{% else %}hecho{% endif %}">
+                            <i class="bi {% if h.estado == 'cancelado' %}bi-x{% elif h.estado == 'pendiente' %}bi-hourglass-split{% else %}bi-check2{% endif %}"></i>
+                        </span>
+                        <div class="small">
+                            <div class="fw-bold text-capitalize">{{ h.estado }}</div>
+                            <div class="text-muted" style="font-size:11.5px;">
+                                {{ h.cambiado_en|date:"d/m/Y H:i:s" }} · {{ h.usuario.persona.nombres }} {{ h.usuario.persona.apellidos }}
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <p class="text-muted small mb-0">Sin registros de estado.</p>
+                {% endfor %}
+            </div>
+
+            {% if not es_pendiente %}
+                <div class="mt-3 p-3 rounded-4 border bg-light small text-muted">
+                    <i class="bi bi-lock me-1"></i>
+                    El pedido está en estado <strong>{{ pedido.estado }}</strong>: ya no admite modificación ni cancelación.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

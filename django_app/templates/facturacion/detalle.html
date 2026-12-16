@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Factura #{{ factura.id }} - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Comprobante emitido</div>
+        <h1 class="h3 fw-bold mb-1">Factura #{{ factura.id }}</h1>
+        <p class="text-muted small mb-0">Pedido #{{ factura.pedido_id }} · Emitida el {{ emitida_local|date:"d/m/Y H:i" }} (Guayaquil)</p>
+    </div>
+    <a href="{% url 'facturacion_lista' %}" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
+        <i class="bi bi-arrow-left"></i>
+        <span>Volver a facturación</span>
+    </a>
+</div>
+
+<div class="sgr-card p-4" style="max-width:780px;">
+    <div class="row g-3 mb-4 pb-3 border-bottom small">
+        <div class="col-12 col-md-4">
+            <span class="text-muted d-block">Establecimiento</span>
+            <strong>{{ config.nombre_restaurante }}</strong>
+        </div>
+        <div class="col-6 col-md-4">
+            <span class="text-muted d-block">Forma de pago</span>
+            <span class="sgr-pill libre text-capitalize mt-1">{{ factura.forma_pago }}</span>
+        </div>
+        <div class="col-6 col-md-4">
+            <span class="text-muted d-block">Cajero</span>
+            <strong>{{ factura.usuario.persona.nombres }} {{ factura.usuario.persona.apellidos }}</strong>
+        </div>
+    </div>
+
+    <div class="table-responsive mb-4">
+        <table class="table align-middle mb-0">
+            <thead style="background:var(--sgr-fondo);">
+                <tr class="text-muted text-uppercase" style="font-size:11px;">
+                    <th class="py-2">Plato</th>
+                    <th class="py-2 text-center">Cant.</th>
+                    <th class="py-2 text-end">Precio unitario</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in detalles %}
+                    <tr>
+                        <td class="fw-semibold">{{ d.plato.nombre }}</td>
+                        <td class="text-center">{{ d.cantidad }}</td>
+                        <td class="text-end font-monospace">${{ d.precio_unitario|floatformat:2 }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="p-3 rounded-4 border" style="background:var(--sgr-fondo);">
+        <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">Subtotal base (fn_desglose_pedido)</span>
+            <span class="font-monospace">${{ desglose.subtotal|floatformat:2 }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">IVA ({{ iva_porcentaje }}%)</span>
+            <span class="font-monospace">${{ desglose.iva|floatformat:2 }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+            <span class="text-muted">Total referencial con IVA</span>
+            <span class="font-monospace">${{ desglose.total|floatformat:2 }}</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center border-top pt-2">
+            <span class="fw-bold">Total facturado</span>
+            <span class="fs-4 fw-bold font-monospace" style="color:var(--sgr-primario);">${{ factura.total|floatformat:2 }}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

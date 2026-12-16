@@ -1,0 +1,504 @@
+{% extends "base.html" %}
+
+{% block title %}Reportes - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Analítica y control</div>
+        <h1 class="h3 fw-bold mb-1">Reportes</h1>
+        <p class="text-muted small mb-0">
+            Indicadores calculados directamente desde PostgreSQL (<code>fn_ventas_por_fecha</code>, <code>fn_platos_mas_vendidos</code>, <code>cur_promedio_ventas_dia_semana</code> y vistas <code>vw_*</code>).
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'reportes_index' %}?periodo=7d" class="btn {% if periodo == '7d' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">7 días</a>
+        <a href="{% url 'reportes_index' %}?periodo=30d" class="btn {% if periodo == '30d' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">30 días</a>
+        <a href="{% url 'reportes_index' %}?periodo=90d" class="btn {% if periodo == '90d' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">90 días</a>
+    </div>
+</div>
+
+<!-- Filtros de período, estado y tipo -->
+<form action="{% url 'reportes_index' %}" method="GET" class="sgr-card p-3 mb-4">
+    <input type="hidden" name="periodo" value="personalizado">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold mb-1">Fecha inicial</label>
+            <input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold mb-1">Fecha final</label>
+            <input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1">Estado pedido</label>
+            <select name="estado" class="form-select">
+                <option value="">Todos</option>
+                {% for est in estados_disponibles %}
+                    <option value="{{ est }}" {% if estado_filtro == est %}selected{% endif %}>{{ est }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1">Tipo pedido</label>
+            <select name="tipo" class="form-select">
+                <option value="">Todos</option>
+                {% for t in tipos_disponibles %}
+                    <option value="{{ t }}" {% if tipo_filtro == t %}selected{% endif %}>{{ t|capfirst }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sgr-primario flex-grow-1">Aplicar</button>
+            <a href="{% url 'reportes_index' %}" class="btn btn-sgr-secundario px-3" title="Restablecer"><i class="bi bi-arrow-counterclockwise"></i></a>
+        </div>
+    </div>
+</form>
+
+<!-- 1. Indicadores generales (tarjeta hero degradada estilo 13_predicciones.png + StatCards reales) -->
+<div class="row g-4 mb-4 align-items-stretch">
+    <div class="col-12 col-xl-5">
+        <section class="sgr-hero-metric h-100 d-flex flex-column justify-content-between">
+            <div class="position-relative" style="z-index:1;">
+                <div class="text-uppercase fw-semibold" style="font-size:10px;letter-spacing:0.13em;opacity:0.78;">
+                    Ventas del período ({{ desde|date:"d/m" }} – {{ hasta|date:"d/m" }})
+                </div>
+                <div class="fw-bold mt-2 font-monospace" style="font-size:clamp(1.9rem, 3vw, 2.6rem);line-height:1.05;">
+                    ${{ indicadores.ventas_periodo|floatformat:2 }} <span class="fs-6 fw-semibold" style="opacity:0.7;">USD</span>
+                </div>
+            </div>
+            <div class="position-relative mt-3 rounded-4 p-3" style="z-index:1;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);">
+                <div class="row g-2 small">
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.78;">Hoy (fn_ventas_por_fecha)</div>
+                        <div class="fw-bold font-monospace">${{ indicadores.ventas_hoy|floatformat:2 }}</div>
+                    </div>
+                    <div class="col-4 border-start border-white border-opacity-25">
+                        <div style="font-size:10px;opacity:0.78;">Facturas</div>
+                        <div class="fw-bold font-monospace">{{ indicadores.facturas_periodo }}</div>
+                    </div>
+                    <div class="col-4 border-start border-white border-opacity-25">
+                        <div style="font-size:10px;opacity:0.78;">Ticket prom.</div>
+                        <div class="fw-bold font-monospace">${{ indicadores.ticket_promedio|floatformat:2 }}</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-12 col-xl-7">
+        <div class="row g-3 h-100">
+            <div class="col-12 col-sm-6">
+                <div class="sgr-stat-card h-100">
+                    <div class="sgr-stat-icon lila"><i class="bi bi-receipt"></i></div>
+                    <div>
+                        <div class="small text-muted">Pedidos en el período</div>
+                        <div class="fs-4 fw-bold">{{ indicadores.total_pedidos }}</div>
+                        <div class="text-muted" style="font-size:11px;">
+                            Entregados: {{ indicadores.pedidos_entregados }} · Cancelados: {{ indicadores.pedidos_cancelados }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6">
+                <div class="sgr-stat-card h-100">
+                    <div class="sgr-stat-icon teal"><i class="bi bi-stopwatch"></i></div>
+                    <div>
+                        <div class="small text-muted">Tiempo prom. cocina</div>
+                        <div class="fs-4 fw-bold">
+                            {% if indicadores.tiempo_promedio_min is not None %}{{ indicadores.tiempo_promedio_min }} min{% else %}N/D{% endif %}
+                        </div>
+                        <div class="text-muted" style="font-size:11px;">Calculado con <code>fn_tiempo_preparacion</code></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6">
+                <div class="sgr-stat-card h-100">
+                    <div class="sgr-stat-icon azul"><i class="bi bi-grid"></i></div>
+                    <div>
+                        <div class="small text-muted">Estado del salón</div>
+                        <div class="fs-4 fw-bold">{{ indicadores.mesas_libres }}/{{ indicadores.mesas_total }} libres</div>
+                        <div class="text-muted" style="font-size:11px;">Ocupadas: {{ indicadores.mesas_ocupadas }} · Reservadas: {{ indicadores.mesas_reservadas }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6">
+                <div class="sgr-stat-card h-100">
+                    <div class="sgr-stat-icon {% if indicadores.stock_critico_count > 0 %}rojo{% else %}verde{% endif %}"><i class="bi bi-box-seam"></i></div>
+                    <div>
+                        <div class="small text-muted">Ingredientes en riesgo</div>
+                        <div class="fs-4 fw-bold">{{ indicadores.stock_critico_count }}</div>
+                        <div class="text-muted" style="font-size:11px;">Vista <code>vw_stock_critico</code></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Gráficos Chart.js con datos reales -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">Ventas por fecha (<code>vw_ventas_diarias</code>)</h2>
+            <p class="text-muted small mb-3">Facturación diaria real en USD dentro del rango seleccionado.</p>
+            {% if graficos_datos.ventas_fecha.labels %}
+                <div style="height:260px;"><canvas id="chartVentasFecha"></canvas></div>
+            {% else %}
+                <p class="text-muted small py-5 text-center mb-0">Sin facturas en el período seleccionado.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">Promedio por día de la semana (<code>cur_promedio_ventas_dia_semana</code>)</h2>
+            <p class="text-muted small mb-3">Comportamiento promedio histórico para predicción de demanda.</p>
+            {% if graficos_datos.ventas_dia_semana.labels %}
+                <div style="height:260px;"><canvas id="chartDiaSemana"></canvas></div>
+            {% else %}
+                <p class="text-muted small py-5 text-center mb-0">Sin datos históricos suficientes.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">Pedidos por estado</h2>
+            <p class="text-muted small mb-3">Distribución real en el período filtrado.</p>
+            {% if graficos_datos.pedidos_estado.labels %}
+                <div style="height:260px;"><canvas id="chartPedidosEstado"></canvas></div>
+            {% else %}
+                <p class="text-muted small py-5 text-center mb-0">Sin pedidos en el período seleccionado.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">Ingredientes con stock crítico o bajo (<code>vw_stock_critico</code>)</h2>
+            <p class="text-muted small mb-3">Comparativa entre stock actual y mínimo requerido.</p>
+            {% if graficos_datos.stock_critico.labels %}
+                <div style="height:260px;"><canvas id="chartStockCritico"></canvas></div>
+            {% else %}
+                <p class="text-muted small py-5 text-center mb-0">Todos los ingredientes están en nivel normal.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 3. Tablas analíticas de Ventas, Platos, Pedidos, Inventario y Reservas -->
+<div class="row g-4 align-items-start">
+    <!-- Platos más vendidos en el período -->
+    <div class="col-12 col-xl-6">
+        <div class="sgr-card overflow-hidden">
+            <div class="p-4 border-bottom">
+                <h2 class="h6 fw-bold mb-0">Platos más vendidos (<code>fn_platos_mas_vendidos</code>)</h2>
+                <div class="text-muted small">Top del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead style="background:var(--sgr-fondo);">
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="ps-4 py-3">Plato</th>
+                            <th class="py-3 text-end">Unidades</th>
+                            <th class="pe-4 py-3 text-end">Ingresos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in platos_mas_vendidos %}
+                            <tr>
+                                <td class="ps-4 py-2 fw-semibold">{{ p.plato }}</td>
+                                <td class="text-end font-monospace">{{ p.unidades }}</td>
+                                <td class="pe-4 text-end font-monospace">${{ p.ingresos|floatformat:2 }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted py-4">Sin ventas en el período.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ventas por forma de pago + Categorías -->
+    <div class="col-12 col-xl-6 d-grid gap-4">
+        <div class="sgr-card overflow-hidden">
+            <div class="p-4 border-bottom">
+                <h2 class="h6 fw-bold mb-0">Ventas por forma de pago (<code>vw_ventas_forma_pago</code>)</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead style="background:var(--sgr-fondo);">
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="ps-4 py-2">Forma de pago</th>
+                            <th class="py-2 text-end">Facturas</th>
+                            <th class="py-2 text-end">Total</th>
+                            <th class="pe-4 py-2 text-end">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fp in ventas_forma_pago %}
+                            <tr>
+                                <td class="ps-4 py-2 text-capitalize fw-semibold">{{ fp.forma_pago }}</td>
+                                <td class="text-end">{{ fp.facturas }}</td>
+                                <td class="text-end font-monospace">${{ fp.total_ventas|floatformat:2 }}</td>
+                                <td class="pe-4 text-end font-monospace">{{ fp.porcentaje }}%</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">Sin facturas registradas.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="sgr-card overflow-hidden">
+            <div class="p-4 border-bottom">
+                <h2 class="h6 fw-bold mb-0">Promedio por día de la semana (<code>cur_promedio_ventas_dia_semana</code>)</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead style="background:var(--sgr-fondo);">
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="ps-4 py-2">Día</th>
+                            <th class="py-2 text-end">Días eval.</th>
+                            <th class="py-2 text-end">Promedio</th>
+                            <th class="pe-4 py-2 text-end">Nivel</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in promedio_dia_semana %}
+                            <tr>
+                                <td class="ps-4 py-2 fw-semibold">{{ d.dia_semana }}</td>
+                                <td class="text-end">{{ d.dias_considerados }}</td>
+                                <td class="text-end font-monospace">${{ d.promedio_ventas|floatformat:2 }}</td>
+                                <td class="pe-4 text-end"><span class="sgr-pill {% if d.nivel == 'PICO' %}libre{% elif d.nivel == 'BAJO' %}neutro{% else %}reservada{% endif %}">{{ d.nivel }}</span></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pedidos por tipo, activos en cocina y demorados -->
+    <div class="col-12 col-xl-6">
+        <div class="sgr-card p-4">
+            <h2 class="h6 fw-bold mb-3">Detalle de pedidos y cocina</h2>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <div class="rounded-3 border p-3" style="background:var(--sgr-fondo);">
+                        <div class="small text-muted mb-1">Por tipo (período)</div>
+                        {% for pt in pedidos_por_tipo %}
+                            <div class="d-flex justify-content-between small fw-semibold">
+                                <span class="text-capitalize">{{ pt.tipo }}</span>
+                                <span>{{ pt.cantidad }} (${{ pt.monto|floatformat:2 }})</span>
+                            </div>
+                        {% empty %}
+                            <div class="small text-muted">Sin pedidos</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="rounded-3 border p-3" style="background:var(--sgr-fondo);">
+                        <div class="small text-muted mb-1">En cocina ahora</div>
+                        <div class="fw-bold">{{ pedidos_cocina|length }} activo(s)</div>
+                        <div class="small text-muted">Demorados (&gt;{{ minutos_alerta }} min): {{ pedidos_demorados|length }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="py-2">Pedido</th>
+                            <th class="py-2">Estado</th>
+                            <th class="py-2 text-end">Espera</th>
+                            <th class="py-2 text-end">Nivel</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pd in pedidos_demorados %}
+                            <tr>
+                                <td class="py-2 fw-semibold">#{{ pd.pedido_id }}</td>
+                                <td class="text-capitalize small">{{ pd.estado }}</td>
+                                <td class="text-end font-monospace small">{{ pd.minutos_espera }} min</td>
+                                <td class="text-end"><span class="sgr-pill {% if pd.nivel == 'CRÍTICO' %}ocupada{% elif pd.nivel == 'ATENCIÓN' %}reservada{% else %}libre{% endif %}">{{ pd.nivel }}</span></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">Sin pedidos activos en cocina.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Movimientos recientes de inventario + reservas por cliente -->
+    <div class="col-12 col-xl-6">
+        <div class="sgr-card p-4">
+            <h2 class="h6 fw-bold mb-3">Movimientos de inventario del período</h2>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                {% for rm in resumen_movimientos %}
+                    <span class="sgr-pill {% if rm.tipo == 'entrada' %}libre{% elif rm.tipo == 'salida' %}ocupada{% else %}reservada{% endif %} text-capitalize">
+                        {{ rm.tipo }}: {{ rm.movimientos }} mov. ({{ rm.total_cantidad }})
+                    </span>
+                {% empty %}
+                    <span class="small text-muted">Sin movimientos en el rango.</span>
+                {% endfor %}
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="py-2">Fecha</th>
+                            <th class="py-2">Ingrediente</th>
+                            <th class="py-2">Tipo</th>
+                            <th class="py-2 text-end">Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in movimientos_recientes %}
+                            <tr>
+                                <td class="small">{{ m.fecha_local|date:"d/m H:i" }}</td>
+                                <td class="small fw-semibold">{{ m.ingrediente }}</td>
+                                <td class="small text-capitalize">{{ m.tipo }}</td>
+                                <td class="text-end font-monospace small">{{ m.cantidad }} {{ m.unidad }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">Sin movimientos en este rango de fechas.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Comportamiento de reservas por cliente + Uso de mesas -->
+    <div class="col-12">
+        <div class="sgr-card overflow-hidden">
+            <div class="p-4 border-bottom">
+                <h2 class="h6 fw-bold mb-0">Comportamiento de reservas por cliente (<code>vw_reservas_cliente</code>)</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead style="background:var(--sgr-fondo);">
+                        <tr class="text-muted text-uppercase" style="font-size:11px;">
+                            <th class="ps-4 py-3">Cliente</th>
+                            <th class="py-3 text-end">Total</th>
+                            <th class="py-3 text-end">Cumplidas</th>
+                            <th class="py-3 text-end">Canceladas</th>
+                            <th class="py-3 text-end">Activas</th>
+                            <th class="pe-4 py-3 text-end">% Asistencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rc in reservas_clientes %}
+                            <tr>
+                                <td class="ps-4 py-2 fw-semibold">{{ rc.cliente }}</td>
+                                <td class="text-end">{{ rc.total_reservas }}</td>
+                                <td class="text-end text-success fw-semibold">{{ rc.cumplidas }}</td>
+                                <td class="text-end text-danger">{{ rc.canceladas }}</td>
+                                <td class="text-end">{{ rc.activas }}</td>
+                                <td class="pe-4 text-end font-monospace">{% if rc.porcentaje_asistencia is not None %}{{ rc.porcentaje_asistencia }}%{% else %}—{% endif %}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="6" class="text-center text-muted py-4">Sin clientes registrados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ graficos_datos|json_script:"datos-graficos-reportes" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  if (typeof Chart === "undefined") return;
+  const scriptEl = document.getElementById("datos-graficos-reportes");
+  if (!scriptEl) return;
+  const d = JSON.parse(scriptEl.textContent || "{}");
+
+  const estilos = getComputedStyle(document.documentElement);
+  const cPrimario = (estilos.getPropertyValue("--sgr-primario") || "#5e4b8e").trim();
+  const cAcento = (estilos.getPropertyValue("--sgr-acento") || "#827db3").trim();
+
+  const ctxVentas = document.getElementById("chartVentasFecha");
+  if (ctxVentas && d.ventas_fecha && d.ventas_fecha.labels.length) {
+    new Chart(ctxVentas, {
+      type: "line",
+      data: {
+        labels: d.ventas_fecha.labels,
+        datasets: [{
+          label: "Ventas (USD)",
+          data: d.ventas_fecha.values,
+          borderColor: cPrimario,
+          backgroundColor: "rgba(94, 75, 142, 0.14)",
+          fill: true,
+          tension: 0.25
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  const ctxDia = document.getElementById("chartDiaSemana");
+  if (ctxDia && d.ventas_dia_semana && d.ventas_dia_semana.labels.length) {
+    new Chart(ctxDia, {
+      type: "bar",
+      data: {
+        labels: d.ventas_dia_semana.labels,
+        datasets: [{
+          label: "Promedio diario (USD)",
+          data: d.ventas_dia_semana.values,
+          backgroundColor: cAcento,
+          borderRadius: 8
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  const ctxEst = document.getElementById("chartPedidosEstado");
+  if (ctxEst && d.pedidos_estado && d.pedidos_estado.labels.length) {
+    new Chart(ctxEst, {
+      type: "doughnut",
+      data: {
+        labels: d.pedidos_estado.labels,
+        datasets: [{
+          data: d.pedidos_estado.values,
+          backgroundColor: [cPrimario, "#3a7bd5", "#0e9f9a", "#2e9e5b", "#d64545"]
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  const ctxStock = document.getElementById("chartStockCritico");
+  if (ctxStock && d.stock_critico && d.stock_critico.labels.length) {
+    new Chart(ctxStock, {
+      type: "bar",
+      data: {
+        labels: d.stock_critico.labels,
+        datasets: [
+          { label: "Stock actual", data: d.stock_critico.actual, backgroundColor: "#d64545", borderRadius: 6 },
+          { label: "Stock mínimo", data: d.stock_critico.minimo, backgroundColor: cAcento, borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+})();
+</script>
+{% endblock %}
