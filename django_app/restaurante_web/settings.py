@@ -109,6 +109,18 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Correo electrónico para comprobantes (por defecto consola en desarrollo)
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend').strip()
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost').strip()
+try:
+    EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587').strip())
+except ValueError:
+    EMAIL_PORT = 587
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '').strip()
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').strip().lower() in ('1', 'true', 'yes', 'si')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@restaurante.local').strip()
+
 # Registro básico de errores sin exponer detalles sensibles en consola/logs
 LOGGING = {
     'version': 1,
