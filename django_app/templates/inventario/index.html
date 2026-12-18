@@ -17,7 +17,14 @@
             {% if filtro_nivel %}<input type="hidden" name="nivel" value="{{ filtro_nivel }}">{% endif %}
             <div class="position-relative">
                 <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left:12px;"></i>
-                <input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar ingrediente…" class="form-control" style="padding-left:36px;min-width:210px;">
+                <input type="search"
+                       name="q"
+                       value="{{ busqueda }}"
+                       placeholder="Buscar ingrediente…"
+                       data-autocomplete-tipo="ingredientes"
+                       data-autocomplete-submit="1"
+                       class="form-control"
+                       style="padding-left:36px;min-width:210px;">
             </div>
             <button type="submit" class="btn btn-sgr-secundario px-3">Buscar</button>
             {% if busqueda or filtro_nivel %}
@@ -83,8 +90,12 @@
                 <div class="d-flex flex-wrap gap-2">
                     <a href="{% url 'inventario_lista' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}"
                        class="btn {% if not filtro_nivel %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">Todos</a>
-                    <a href="{% url 'inventario_lista' %}?nivel=en_riesgo{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
-                       class="btn {% if filtro_nivel == 'en_riesgo' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">En riesgo / crítico</a>
+                    <a href="{% url 'inventario_lista' %}?nivel=agotado{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+                       class="btn {% if filtro_nivel == 'agotado' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">Agotado</a>
+                    <a href="{% url 'inventario_lista' %}?nivel=crítico{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+                       class="btn {% if filtro_nivel == 'crítico' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">Crítico</a>
+                    <a href="{% url 'inventario_lista' %}?nivel=bajo{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+                       class="btn {% if filtro_nivel == 'bajo' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">Bajo</a>
                     <a href="{% url 'inventario_lista' %}?nivel=normal{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
                        class="btn {% if filtro_nivel == 'normal' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %} rounded-pill px-3">Normal</a>
                 </div>
@@ -134,9 +145,10 @@
                                             <i class="bi bi-plus-circle"></i>
                                         </a>
                                         <a href="{% url 'inventario_detalle' ing.id %}"
-                                           class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-clock-history"></i>
-                                            <span>Movimientos</span>
+                                           class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-1"
+                                           title="Editar o ver movimientos">
+                                            <i class="bi bi-pencil-square"></i>
+                                            <span>Gestionar</span>
                                         </a>
                                     </div>
                                 </td>
@@ -146,6 +158,21 @@
                         {% endfor %}
                     </tbody>
                 </table>
+            </div>
+
+            <div class="px-4 py-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
+                <span>Mostrando {{ ingredientes|length }} de {{ total_filtrados }} ingrediente(s)</span>
+                {% if page_obj.paginator.num_pages > 1 %}
+                    <nav aria-label="Paginación de inventario" class="d-flex gap-1">
+                        {% if page_obj.has_previous %}
+                            <a href="?page={{ page_obj.previous_page_number }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}{% if filtro_nivel %}&nivel={{ filtro_nivel|urlencode }}{% endif %}" class="btn btn-sgr-secundario btn-sm px-3">Anterior</a>
+                        {% endif %}
+                        <span class="px-2 align-self-center">Pág. {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                        {% if page_obj.has_next %}
+                            <a href="?page={{ page_obj.next_page_number }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}{% if filtro_nivel %}&nivel={{ filtro_nivel|urlencode }}{% endif %}" class="btn btn-sgr-secundario btn-sm px-3">Siguiente</a>
+                        {% endif %}
+                    </nav>
+                {% endif %}
             </div>
         </div>
 
@@ -239,13 +266,53 @@
         </div>
     </div>
 
-    <!-- Columna derecha: Reposición + Alertas activas + Cierre diario -->
+    <!-- Columna derecha: Nuevo ingrediente + Reposición + Alertas + Cierre diario -->
     <div class="col-12 col-xl-4 d-grid gap-4">
+        <form method="POST" action="{% url 'inventario_ingrediente_crear' %}" class="sgr-card p-4">
+            {% csrf_token %}
+            <h2 class="h6 fw-bold mb-1">Nuevo ingrediente</h2>
+            <p class="text-muted small mb-3">Se registra con stock 0 y, si ingresas stock inicial, llama a <code>sp_reponer_ingrediente</code>.</p>
+            <div class="mb-2">
+                <label for="{{ crear_form.nombre.id_for_label }}" class="form-label fw-semibold small">{{ crear_form.nombre.label }} *</label>
+                {{ crear_form.nombre }}
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6 position-relative">
+                    <label for="{{ crear_form.unidad.id_for_label }}" class="form-label fw-semibold small">{{ crear_form.unidad.label }} *</label>
+                    {{ crear_form.unidad }}
+                    <datalist id="unidades-sugeridas">
+                        {% for u in unidades_sugeridas %}<option value="{{ u }}">{% endfor %}
+                    </datalist>
+                </div>
+                <div class="col-6">
+                    <label for="{{ crear_form.stock_minimo.id_for_label }}" class="form-label fw-semibold small">{{ crear_form.stock_minimo.label }} *</label>
+                    {{ crear_form.stock_minimo }}
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="{{ crear_form.stock_inicial.id_for_label }}" class="form-label fw-semibold small">{{ crear_form.stock_inicial.label }}</label>
+                {{ crear_form.stock_inicial }}
+            </div>
+            <button type="submit" class="btn btn-sgr-secundario w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-plus-circle"></i>
+                <span>Crear ingrediente</span>
+            </button>
+        </form>
+
         <form id="form-reposicion" method="POST" action="{% url 'inventario_reponer' %}" class="sgr-card p-4">
             {% csrf_token %}
             <h2 class="h6 fw-bold mb-1">Reponer ingrediente</h2>
             <p class="text-muted small mb-3">Registra una entrada mediante <code>sp_reponer_ingrediente</code>.</p>
 
+            <div class="mb-2 position-relative">
+                <label for="reponer-ac-buscar" class="form-label fw-semibold small">Buscar ingrediente rápido</label>
+                <input type="text"
+                       id="reponer-ac-buscar"
+                       class="form-control"
+                       placeholder="Escribe nombre de ingrediente…"
+                       data-autocomplete-tipo="ingredientes"
+                       data-autocomplete-manual="1">
+            </div>
             <div class="mb-3">
                 <label for="{{ reponer_form.ingrediente_id.id_for_label }}" class="form-label fw-semibold small">{{ reponer_form.ingrediente_id.label }} *</label>
                 {{ reponer_form.ingrediente_id }}
@@ -324,4 +391,25 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+  const inpRep = document.getElementById("reponer-ac-buscar");
+  const selRep = document.getElementById("id_ingrediente_id");
+  if (inpRep && selRep && window.SGRAutocompletar) {
+    window.SGRAutocompletar.init({
+      input: inpRep,
+      tipo: "ingredientes",
+      onSelect: function (item) {
+        if (item.id !== undefined) {
+          selRep.value = String(item.id);
+        }
+      }
+    });
+  }
+})();
+</script>
 {% endblock %}

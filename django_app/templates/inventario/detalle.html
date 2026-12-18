@@ -67,6 +67,41 @@
     </div>
 
     <div class="col-12 col-xl-4 d-grid gap-4">
+        <form method="POST" action="{% url 'inventario_ingrediente_editar' ingrediente.id %}" class="sgr-card p-4">
+            {% csrf_token %}
+            <h2 class="h6 fw-bold mb-1">Editar datos del ingrediente</h2>
+            <p class="text-muted small mb-3">Para modificar el stock actual utiliza únicamente Reponer (<code>sp_reponer_ingrediente</code>).</p>
+            <div class="mb-2">
+                <label for="{{ editar_form.nombre.id_for_label }}" class="form-label fw-semibold small">{{ editar_form.nombre.label }} *</label>
+                {{ editar_form.nombre }}
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6 position-relative">
+                    <label for="{{ editar_form.unidad.id_for_label }}" class="form-label fw-semibold small">{{ editar_form.unidad.label }} *</label>
+                    {{ editar_form.unidad }}
+                    <datalist id="unidades-sugeridas">
+                        {% for u in unidades_sugeridas %}<option value="{{ u }}">{% endfor %}
+                    </datalist>
+                </div>
+                <div class="col-6">
+                    <label for="{{ editar_form.stock_minimo.id_for_label }}" class="form-label fw-semibold small">{{ editar_form.stock_minimo.label }} *</label>
+                    {{ editar_form.stock_minimo }}
+                </div>
+            </div>
+            <button type="submit" class="btn btn-sgr-secundario w-100 mb-2">Guardar cambios</button>
+        </form>
+
+        <form method="POST"
+              action="{% url 'inventario_ingrediente_eliminar' ingrediente.id %}"
+              onsubmit="return confirm('¿Intentar eliminar el ingrediente {{ ingrediente.nombre|escapejs }}? Solo se eliminará si no tiene recetas ni movimientos.');">
+            {% csrf_token %}
+            <input type="hidden" name="volver_detalle" value="1">
+            <button type="submit" class="btn btn-sgr-danger-soft w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-trash"></i>
+                <span>Eliminar ingrediente</span>
+            </button>
+        </form>
+
         <form method="POST" action="{% url 'inventario_reponer' %}" class="sgr-card p-4">
             {% csrf_token %}
             <input type="hidden" name="ingrediente_id" value="{{ ingrediente.id }}">
