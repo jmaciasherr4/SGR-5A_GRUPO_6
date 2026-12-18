@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 from clientes.forms import ClienteForm
 from nucleo.db import SP_REGISTRAR_CLIENTE, extraer_mensaje_bd, llamar_procedimiento
 from nucleo.decoradores import roles_permitidos
-from nucleo.models import Cliente
+from nucleo.models import Cliente, Persona
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ def _listar_clientes_con_categoria(busqueda: str) -> tuple[list[dict], int]:
                 p.apellidos,
                 p.documento,
                 p.telefono,
+                p.correo,
                 c.creado_en,
                 fn_clasificar_cliente(c.id) AS categoria
             FROM cliente c
@@ -55,9 +56,10 @@ def _listar_clientes_con_categoria(busqueda: str) -> tuple[list[dict], int]:
                    OR p.apellidos ILIKE %s
                    OR (p.nombres || ' ' || p.apellidos) ILIKE %s
                    OR p.documento ILIKE %s
+                   OR COALESCE(p.correo, '') ILIKE %s
             """
             patron = f'%{termino}%'
-            params.extend([patron, patron, patron, patron])
+            params.extend([patron, patron, patron, patron, patron])
 
         sql += ' ORDER BY c.id DESC;'
         cursor.execute(sql, params)
@@ -72,8 +74,9 @@ def _listar_clientes_con_categoria(busqueda: str) -> tuple[list[dict], int]:
             'iniciales': _iniciales(fila[1], fila[2]),
             'documento': fila[3],
             'telefono': fila[4] or '—',
-            'creado_en': fila[5],
-            'categoria': (fila[6] or 'nuevo').lower(),
+            'correo': fila[5] or '',
+            'creado_en': fila[6],
+            'categoria': (fila[7] or 'nuevo').lower(),
         }
         for fila in filas
     ]
@@ -83,6 +86,8 @@ def _listar_clientes_con_categoria(busqueda: str) -> tuple[list[dict], int]:
 @roles_permitidos('administrador', 'mesero')
 def index(request: HttpRequest) -> HttpResponse:
     """Listado con búsqueda de clientes y panel lateral para nuevo registro."""
+    from django.core.paginator import Paginator
+
     busqueda = (request.GET.get('q') or '').strip()
 
     if request.method == 'POST':
@@ -90,17 +95,21 @@ def index(request: HttpRequest) -> HttpResponse:
         if form.is_valid():
             datos = form.cleaned_data
             try:
-                cliente_id = llamar_procedimiento(
-                    SP_REGISTRAR_CLIENTE,
-                    [
-                        datos['nombres'],
-                        datos['apellidos'],
-                        datos['documento'],
-                        datos['telefono'] or None,
-                        None,
-                    ],
-                    con_retorno=True,
-                )
+                with transaction.atomic():
+                    cliente_id = llamar_procedimiento(
+                        SP_REGISTRAR_CLIENTE,
+                        [
+                            datos['nombres'],
+                            datos['apellidos'],
+                            datos['documento'],
+                            datos['telefono'] or None,
+                            None,
+                        ],
+                        con_retorno=True,
+                    )
+                    if datos['correo'] and cliente_id:
+                        cli_creado = Cliente.objects.select_related('persona').get(id=cliente_id)
+                        Persona.objects.filter(id=cli_creado.persona_id).update(correo=datos['correo'])
                 messages.success(
                     request,
                     f"Cliente {datos['nombres']} {datos['apellidos']} registrado correctamente (ID #{cliente_id}).",
@@ -112,11 +121,15 @@ def index(request: HttpRequest) -> HttpResponse:
         form = ClienteForm()
 
     clientes, total_general = _listar_clientes_con_categoria(busqueda)
+    paginador = Paginator(clientes, 20)
+    pagina = paginador.get_page(request.GET.get('page'))
     return render(
         request,
         'clientes/index.html',
         {
-            'clientes': clientes,
+            'clientes': list(pagina.object_list),
+            'page_obj': pagina,
+            'total_filtrados': len(clientes),
             'total_general': total_general,
             'busqueda': busqueda,
             'form': form,
@@ -140,7 +153,8 @@ def editar(request: HttpRequest, cliente_id: int) -> HttpResponse:
                     persona.apellidos = datos['apellidos']
                     persona.documento = datos['documento']
                     persona.telefono = datos['telefono'] or None
-                    persona.save(update_fields=['nombres', 'apellidos', 'documento', 'telefono'])
+                    persona.correo = datos['correo'] or None
+                    persona.save(update_fields=['nombres', 'apellidos', 'documento', 'telefono', 'correo'])
                 messages.success(request, f'Cliente {persona.nombres} {persona.apellidos} actualizado.')
                 return redirect('clientes_lista')
             except DatabaseError as exc:
@@ -152,6 +166,7 @@ def editar(request: HttpRequest, cliente_id: int) -> HttpResponse:
                 'apellidos': persona.apellidos,
                 'documento': persona.documento,
                 'telefono': persona.telefono or '',
+                'correo': persona.correo or '',
             },
             persona_id=persona.id,
         )

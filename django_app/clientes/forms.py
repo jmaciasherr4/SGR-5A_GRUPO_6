@@ -54,6 +54,16 @@ class ClienteForm(forms.Form):
             'placeholder': 'Ej. 0991234567',
         }),
     )
+    correo = forms.EmailField(
+        label='Correo electrónico',
+        max_length=150,
+        required=False,
+        error_messages={'invalid': 'Ingresa un correo electrónico válido (ejemplo@dominio.com).'},
+        widget=forms.EmailInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej. cliente@correo.com (opcional)',
+        }),
+    )
 
     def __init__(self, *args, persona_id: int | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -85,3 +95,6 @@ class ClienteForm(forms.Form):
 
     def clean_telefono(self) -> str:
         return (self.cleaned_data.get('telefono') or '').strip()
+
+    def clean_correo(self) -> str:
+        return (self.cleaned_data.get('correo') or '').strip().lower()
