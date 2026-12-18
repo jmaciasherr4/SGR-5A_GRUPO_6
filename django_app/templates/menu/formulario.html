@@ -78,4 +78,81 @@
         </div>
     </form>
 </div>
+
+{% if es_edicion and plato %}
+<div class="sgr-card p-4 mt-4" style="max-width:760px;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <div class="sgr-eyebrow">Inventario vinculado</div>
+            <h2 class="h5 fw-bold mb-0">Receta del plato (<code>plato_ingrediente</code>)</h2>
+            <div class="text-muted small">Ingredientes descontados automáticamente cuando cocina inicia la preparación.</div>
+        </div>
+        <span class="sgr-pill neutro">{{ receta_items|length }} ingrediente(s)</span>
+    </div>
+
+    <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle mb-0">
+            <thead style="background:var(--sgr-fondo);">
+                <tr class="text-muted text-uppercase" style="font-size:11px;">
+                    <th class="py-2">Ingrediente</th>
+                    <th class="py-2 text-end">Cantidad por plato</th>
+                    <th class="py-2">Unidad</th>
+                    <th class="py-2 text-end">Quitar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ri in receta_items %}
+                    <tr>
+                        <td class="fw-semibold">{{ ri.ingrediente.nombre }}</td>
+                        <td class="text-end font-monospace">{{ ri.cantidad_por_plato }}</td>
+                        <td class="small text-muted">{{ ri.ingrediente.unidad }}</td>
+                        <td class="text-end">
+                            <form action="{% url 'menu_receta_eliminar' plato.id ri.ingrediente_id %}" method="POST" class="d-inline m-0"
+                                  onsubmit="return confirm('¿Quitar {{ ri.ingrediente.nombre|escapejs }} de esta receta?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sgr-danger-soft btn-sm px-3" aria-label="Quitar {{ ri.ingrediente.nombre }}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-3">Este plato aún no tiene ingredientes asignados en su receta.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <form action="{% url 'menu_receta_guardar' plato.id %}" method="POST" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <div class="col-12 col-md-6">
+            <label for="receta-ing-buscar" class="form-label small fw-semibold mb-1">Ingrediente *</label>
+            <div class="position-relative">
+                <input type="hidden" name="ingrediente_id" id="receta-ing-id">
+                <input type="text"
+                       id="receta-ing-buscar"
+                       name="ingrediente_nombre"
+                       class="form-control"
+                       placeholder="Escribe para buscar ingrediente…"
+                       data-autocomplete-tipo="ingredientes"
+                       data-autocomplete-target="#receta-ing-id"
+                       data-autocomplete-min="0"
+                       required>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="receta-cant" class="form-label small fw-semibold mb-1">Cantidad *</label>
+            <input type="number" id="receta-cant" name="cantidad_por_plato" step="0.01" min="0.01" class="form-control" placeholder="Ej. 0.25" required>
+        </div>
+        <div class="col-6 col-md-3">
+            <button type="submit" class="btn btn-sgr-primario w-100 d-inline-flex align-items-center justify-content-center gap-1">
+                <i class="bi bi-plus-circle"></i>
+                <span>Añadir</span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endif %}
 {% endblock %}
