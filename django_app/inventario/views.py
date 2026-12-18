@@ -8,15 +8,22 @@ Vistas del módulo Inventario y Cierre Diario (Pantalla 14, solo administrador):
 """
 
 import logging
+from decimal import Decimal
 
 from django.contrib import messages
-from django.db import DatabaseError, connection
+from django.core.paginator import Paginator
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from inventario.forms import CierreDiarioForm, ReponerIngredienteForm
+from inventario.forms import (
+    CierreDiarioForm,
+    IngredienteCrearForm,
+    IngredienteEditarForm,
+    ReponerIngredienteForm,
+)
 from nucleo.configuracion import obtener_config
 from nucleo.db import (
     CUR_INGREDIENTES_CRITICOS,
@@ -45,15 +52,24 @@ def _obtener_dias_proyeccion() -> int:
         return 14
 
 
+def _unidades_existentes() -> list[str]:
+    existentes = list(Ingrediente.objects.values_list('unidad', flat=True).distinct().order_by('unidad'))
+    for u in ('kg', 'g', 'lb', 'l', 'ml', 'unidad'):
+        if u not in existentes:
+            existentes.append(u)
+    return existentes
+
+
 @roles_permitidos('administrador')
 def index(request: HttpRequest) -> HttpResponse:
-    """Listado de inventario, alertas críticas, proyección, reposición y cierre diario."""
+    """Listado paginado de inventario, creación de ingredientes, alertas, reposición y cierre diario."""
     busqueda = (request.GET.get('q') or '').strip()
     filtro_nivel = (request.GET.get('nivel') or '').strip().lower()
+    if filtro_nivel == 'critico':
+        filtro_nivel = 'crítico'
     ing_preseleccionado = (request.GET.get('ingrediente_id') or '').strip()
     dias_proyeccion = _obtener_dias_proyeccion()
 
-    # Consultar ingredientes con nivel calculado por fn_nivel_stock y última fecha de movimiento
     with connection.cursor() as cursor:
         cursor.execute(
             '''
@@ -75,7 +91,6 @@ def index(request: HttpRequest) -> HttpResponse:
         columnas = [col[0] for col in cursor.description]
         todos_ingredientes = [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
 
-    # Contadores reales
     total_ingredientes = len(todos_ingredientes)
     conteo_normales = sum(1 for item in todos_ingredientes if item['nivel'] == 'normal')
     stock_critico_vista = consultar_vista(VW_STOCK_CRITICO)
@@ -86,7 +101,6 @@ def index(request: HttpRequest) -> HttpResponse:
         .order_by('-generada_en')
     )
 
-    # Filtrar listado para tabla
     ingredientes_filtrados = []
     for item in todos_ingredientes:
         if busqueda and busqueda.lower() not in item['nombre'].lower():
@@ -96,6 +110,9 @@ def index(request: HttpRequest) -> HttpResponse:
         if filtro_nivel in ('agotado', 'crítico', 'bajo', 'normal') and item['nivel'] != filtro_nivel:
             continue
         ingredientes_filtrados.append(item)
+
+    paginador = Paginator(ingredientes_filtrados, 20)
+    page_obj = paginador.get_page(request.GET.get('page'))
 
     lista_compras = llamar_funcion(CUR_INGREDIENTES_CRITICOS, retorna_tabla=True)
     proyeccion = llamar_funcion(CUR_PROYECCION_STOCK, [dias_proyeccion], retorna_tabla=True)
@@ -109,7 +126,9 @@ def index(request: HttpRequest) -> HttpResponse:
         request,
         'inventario/index.html',
         {
-            'ingredientes': ingredientes_filtrados,
+            'ingredientes': list(page_obj.object_list),
+            'page_obj': page_obj,
+            'total_filtrados': len(ingredientes_filtrados),
             'stock_critico_vista': stock_critico_vista,
             'alertas_pendientes': alertas_pendientes,
             'lista_compras': lista_compras,
@@ -118,12 +137,14 @@ def index(request: HttpRequest) -> HttpResponse:
             'cierres_recientes': cierres_recientes,
             'busqueda': busqueda,
             'filtro_nivel': filtro_nivel,
+            'unidades_sugeridas': _unidades_existentes(),
             'resumen': {
                 'total': total_ingredientes,
                 'normales': conteo_normales,
                 'en_riesgo': conteo_en_riesgo,
                 'alertas': len(alertas_pendientes),
             },
+            'crear_form': IngredienteCrearForm(),
             'reponer_form': ReponerIngredienteForm(initial=initial_rep),
             'cierre_form': CierreDiarioForm(initial={'fecha': timezone.localdate()}),
         },
@@ -132,7 +153,7 @@ def index(request: HttpRequest) -> HttpResponse:
 
 @roles_permitidos('administrador')
 def detalle(request: HttpRequest, ingrediente_id: int) -> HttpResponse:
-    """Detalle del ingrediente con stock, alertas, recetas e historial real de movimientos."""
+    """Detalle del ingrediente con edición de datos maestros, eliminación, movimientos y recetas."""
     ingrediente = get_object_or_404(Ingrediente, id=ingrediente_id)
     nivel = llamar_funcion(FN_NIVEL_STOCK, [ingrediente.id]) or 'normal'
 
@@ -158,6 +179,15 @@ def detalle(request: HttpRequest, ingrediente_id: int) -> HttpResponse:
         None,
     )
 
+    editar_form = IngredienteEditarForm(
+        initial={
+            'nombre': ingrediente.nombre,
+            'unidad': ingrediente.unidad,
+            'stock_minimo': ingrediente.stock_minimo,
+        },
+        ingrediente_id=ingrediente.id,
+    )
+
     return render(
         request,
         'inventario/detalle.html',
@@ -169,9 +199,117 @@ def detalle(request: HttpRequest, ingrediente_id: int) -> HttpResponse:
             'recetas': recetas,
             'proyeccion': proyeccion_ing,
             'dias_proyeccion': dias_proyeccion,
+            'unidades_sugeridas': _unidades_existentes(),
+            'editar_form': editar_form,
             'reponer_form': ReponerIngredienteForm(initial={'ingrediente_id': str(ingrediente.id)}),
         },
     )
+
+
+@require_POST
+@roles_permitidos('administrador')
+def ingrediente_crear(request: HttpRequest) -> HttpResponse:
+    """
+    Crea un ingrediente con stock cero y, si se indica stock inicial,
+    registra la entrada mediante CALL sp_reponer_ingrediente.
+    """
+    form = IngredienteCrearForm(request.POST)
+    if form.is_valid():
+        d = form.cleaned_data
+        stock_ini = d['stock_inicial']
+        try:
+            with transaction.atomic():
+                ing = Ingrediente.objects.create(
+                    nombre=d['nombre'],
+                    unidad=d['unidad'],
+                    stock_actual=Decimal('0.00'),
+                    stock_minimo=d['stock_minimo'],
+                )
+                if stock_ini > Decimal('0.00'):
+                    llamar_procedimiento(
+                        SP_REPONER_INGREDIENTE,
+                        [ing.id, stock_ini, request.usuario['id']],
+                    )
+            messages.success(
+                request,
+                f"Ingrediente «{ing.nombre}» registrado"
+                + (f" con reposición inicial de {stock_ini} {ing.unidad}." if stock_ini > 0 else '.'),
+            )
+        except DatabaseError as exc:
+            messages.error(request, extraer_mensaje_bd(exc))
+    else:
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+
+    return redirect('inventario_lista')
+
+
+@require_POST
+@roles_permitidos('administrador')
+def ingrediente_editar(request: HttpRequest, ingrediente_id: int) -> HttpResponse:
+    """Edita nombre, unidad y stock mínimo sin modificar directamente stock_actual."""
+    ingrediente = get_object_or_404(Ingrediente, id=ingrediente_id)
+    form = IngredienteEditarForm(request.POST, ingrediente_id=ingrediente.id)
+    if form.is_valid():
+        d = form.cleaned_data
+        try:
+            with transaction.atomic():
+                ingrediente.nombre = d['nombre']
+                ingrediente.unidad = d['unidad']
+                ingrediente.stock_minimo = d['stock_minimo']
+                ingrediente.save(update_fields=['nombre', 'unidad', 'stock_minimo'])
+            messages.success(request, f'Ingrediente «{ingrediente.nombre}» actualizado correctamente.')
+        except DatabaseError as exc:
+            messages.error(request, extraer_mensaje_bd(exc))
+    else:
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+
+    return redirect('inventario_detalle', ingrediente_id=ingrediente.id)
+
+
+@require_POST
+@roles_permitidos('administrador')
+def ingrediente_eliminar(request: HttpRequest, ingrediente_id: int) -> HttpResponse:
+    """Elimina un ingrediente únicamente si no tiene recetas, movimientos ni alertas asociadas."""
+    ingrediente = get_object_or_404(Ingrediente, id=ingrediente_id)
+    nombre = ingrediente.nombre
+    volver_detalle = (request.POST.get('volver_detalle') or '').strip() == '1'
+
+    tiene_recetas = PlatoIngrediente.objects.filter(ingrediente_id=ingrediente.id).exists()
+    tiene_movs = MovimientoInventario.objects.filter(ingrediente_id=ingrediente.id).exists()
+    tiene_alertas = AlertaStock.objects.filter(ingrediente_id=ingrediente.id).exists()
+
+    if tiene_recetas or tiene_movs or tiene_alertas:
+        motivos = []
+        if tiene_recetas:
+            motivos.append('recetas de platos')
+        if tiene_movs:
+            motivos.append('movimientos de inventario')
+        if tiene_alertas:
+            motivos.append('alertas registradas')
+        messages.warning(
+            request,
+            f'No se puede eliminar «{nombre}» porque está vinculado a ' + ', '.join(motivos) + '.',
+        )
+        return redirect('inventario_detalle', ingrediente_id=ingrediente.id) if volver_detalle else redirect('inventario_lista')
+
+    try:
+        with transaction.atomic():
+            ingrediente.delete()
+        messages.success(request, f'Ingrediente «{nombre}» eliminado correctamente.')
+        return redirect('inventario_lista')
+    except IntegrityError:
+        messages.warning(
+            request,
+            f'No se puede eliminar «{nombre}» porque tiene registros relacionados en la base de datos.',
+        )
+    except DatabaseError as exc:
+        messages.error(request, extraer_mensaje_bd(exc))
+
+    return redirect('inventario_detalle', ingrediente_id=ingrediente.id) if volver_detalle else redirect('inventario_lista')
 
 
 @require_POST

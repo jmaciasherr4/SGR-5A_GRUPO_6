@@ -61,3 +61,109 @@ class CierreDiarioForm(forms.Form):
         if fecha and fecha > hoy:
             raise forms.ValidationError('No se puede generar el cierre diario para una fecha futura.')
         return fecha
+
+
+class IngredienteCrearForm(forms.Form):
+    """Formulario de alta de ingrediente (se crea con stock 0 y repone si hay inicial)."""
+
+    nombre = forms.CharField(
+        label='Nombre del ingrediente',
+        max_length=100,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Camarón pelado', 'required': True}),
+    )
+    unidad = forms.CharField(
+        label='Unidad de medida',
+        max_length=20,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej. kg, lb, unid, ml',
+            'list': 'unidades-sugeridas',
+            'data-autocomplete-tipo': 'unidades',
+            'data-autocomplete-min': '0',
+            'required': True,
+        }),
+    )
+    stock_minimo = forms.DecimalField(
+        label='Stock mínimo',
+        min_value=Decimal('0.00'),
+        max_digits=10,
+        decimal_places=2,
+        initial=Decimal('5.00'),
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+    )
+    stock_inicial = forms.DecimalField(
+        label='Stock inicial (opcional)',
+        min_value=Decimal('0.00'),
+        max_digits=10,
+        decimal_places=2,
+        required=False,
+        initial=Decimal('0.00'),
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0', 'placeholder': '0.00'}),
+    )
+
+    def clean_nombre(self) -> str:
+        nom = (self.cleaned_data.get('nombre') or '').strip()
+        if not nom:
+            raise forms.ValidationError('El nombre del ingrediente es obligatorio.')
+        if Ingrediente.objects.filter(nombre__iexact=nom).exists():
+            raise forms.ValidationError(f'Ya existe un ingrediente registrado con el nombre "{nom}".')
+        return nom
+
+    def clean_unidad(self) -> str:
+        u = (self.cleaned_data.get('unidad') or '').strip()
+        if not u:
+            raise forms.ValidationError('La unidad de medida es obligatoria.')
+        return u
+
+    def clean_stock_inicial(self) -> Decimal:
+        val = self.cleaned_data.get('stock_inicial')
+        return val if val is not None else Decimal('0.00')
+
+
+class IngredienteEditarForm(forms.Form):
+    """Edición de metadatos del ingrediente sin modificar stock_actual directamente."""
+
+    nombre = forms.CharField(
+        label='Nombre del ingrediente',
+        max_length=100,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'required': True}),
+    )
+    unidad = forms.CharField(
+        label='Unidad de medida',
+        max_length=20,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'list': 'unidades-sugeridas',
+            'data-autocomplete-tipo': 'unidades',
+            'data-autocomplete-min': '0',
+            'required': True,
+        }),
+    )
+    stock_minimo = forms.DecimalField(
+        label='Stock mínimo',
+        min_value=Decimal('0.00'),
+        max_digits=10,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+    )
+
+    def __init__(self, *args, ingrediente_id: int | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.ingrediente_id = ingrediente_id
+
+    def clean_nombre(self) -> str:
+        nom = (self.cleaned_data.get('nombre') or '').strip()
+        if not nom:
+            raise forms.ValidationError('El nombre del ingrediente es obligatorio.')
+        qs = Ingrediente.objects.filter(nombre__iexact=nom)
+        if self.ingrediente_id is not None:
+            qs = qs.exclude(id=self.ingrediente_id)
+        if qs.exists():
+            raise forms.ValidationError(f'Ya existe otro ingrediente con el nombre "{nom}".')
+        return nom
+
+    def clean_unidad(self) -> str:
+        u = (self.cleaned_data.get('unidad') or '').strip()
+        if not u:
+            raise forms.ValidationError('La unidad de medida es obligatoria.')
+        return u
