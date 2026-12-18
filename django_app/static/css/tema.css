@@ -977,3 +977,119 @@ body.sidebar-colapsado .sgr-btn-logout {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================================
+ * AUTOCOMPLETADO REUTILIZABLE, TIMELINE RESERVAS E IMPRESIÓN
+ * ============================================================================ */
+
+.sgr-autocomplete-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 1080;
+  background: #ffffff;
+  border: 1px solid var(--sgr-borde);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(42, 34, 68, 0.14);
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.sgr-autocomplete-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 9px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: block;
+}
+
+.sgr-autocomplete-item:hover,
+.sgr-autocomplete-item.activo {
+  background: #f0ebf8;
+  color: var(--sgr-oscuro);
+}
+
+.sgr-autocomplete-item .sgr-ac-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sgr-autocomplete-item .sgr-ac-sub {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.sgr-autocomplete-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.sgr-res-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.sgr-res-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(94, 75, 142, 0.18);
+}
+
+.sgr-res-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  display: inline-block;
+}
+
+.sgr-res-dot.activa {
+  background: var(--sgr-alerta);
+}
+
+.sgr-res-dot.cumplida {
+  background: var(--sgr-exito);
+}
+
+.sgr-res-dot.cancelada {
+  background: var(--sgr-error);
+}
+
+@media print {
+  .sgr-sidebar,
+  .sgr-topbar-movil,
+  .sgr-sidebar-backdrop,
+  .sgr-no-print,
+  footer {
+    display: none !important;
+  }
+
+  .sgr-main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .sgr-card {
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+  }
+}
