@@ -70,15 +70,112 @@
     </div>
 </div>
 
+<!-- Mapa gráfico de reservas por mesa y fecha (E) -->
+<div class="sgr-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">Mapa gráfico de reservas por mesa</h2>
+            <div class="text-muted small">Selecciona una fecha para revisar la línea de tiempo y reservas de cada mesa.</div>
+        </div>
+        <form action="{% url 'reservas_lista' %}" method="GET" class="d-flex align-items-center gap-2">
+            <input type="date" name="fecha_mapa" value="{{ fecha_mapa }}" class="form-control" style="max-width:180px;">
+            <button type="submit" class="btn btn-sgr-primario px-3">Ver día</button>
+        </form>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            <div class="row g-3">
+                {% for mm in mesas_mapa %}
+                    <div class="col-12 col-sm-6 col-md-4">
+                        <a href="{% url 'reservas_lista' %}?fecha_mapa={{ fecha_mapa }}&mesa_sel={{ mm.id }}"
+                           class="sgr-mesa-card {% if mm.activas_fecha > 0 %}reservada{% elif mm.estado_mesa == 'ocupada' %}ocupada{% else %}libre{% endif %} h-100 {% if mesa_mapa_sel and mesa_mapa_sel.id == mm.id %}seleccionada{% endif %}">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-uppercase text-muted fw-semibold" style="font-size:10px;letter-spacing:0.08em;">{{ mm.zona }}</div>
+                                    <div class="fw-bold text-dark lh-1" style="font-size:24px;">Mesa {{ mm.numero|stringformat:"02d" }}</div>
+                                </div>
+                                <span class="sgr-pill {% if mm.activas_fecha > 0 %}reservada{% else %}neutro{% endif %}" style="font-size:11px;">
+                                    {{ mm.total_reservas }} res.
+                                </span>
+                            </div>
+                            <div class="text-muted small mt-2">
+                                <i class="bi bi-people me-1"></i>{{ mm.capacidad }} personas
+                            </div>
+                            {% if mm.reservas %}
+                                <div class="sgr-res-timeline">
+                                    {% for r in mm.reservas %}
+                                        <span class="sgr-res-slot" title="{{ r.hora }} · {{ r.cliente }} ({{ r.estado }})">
+                                            <span class="sgr-res-dot {{ r.estado }}"></span>
+                                            <span>{{ r.hora }}</span>
+                                        </span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-muted mt-2" style="font-size:11px;">Sin reservas ese día</div>
+                            {% endif %}
+                        </a>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="rounded-4 border p-3" style="background:var(--sgr-fondo);">
+                {% if mesa_mapa_sel %}
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <div class="sgr-eyebrow">Mesa seleccionada</div>
+                            <h3 class="h6 fw-bold mb-0">Mesa {{ mesa_mapa_sel.numero|stringformat:"02d" }} · {{ mesa_mapa_sel.zona }}</h3>
+                            <div class="text-muted small">Capacidad {{ mesa_mapa_sel.capacidad }} p. · {{ fecha_mapa }}</div>
+                        </div>
+                        <button type="button"
+                                id="btn-precargar-mesa-reserva"
+                                data-mesa-id="{{ mesa_mapa_sel.id }}"
+                                data-fecha="{{ fecha_mapa }}"
+                                class="btn btn-sgr-primario btn-sm px-3">
+                            Nueva reserva en esta mesa
+                        </button>
+                    </div>
+
+                    {% if mesa_mapa_sel.reservas %}
+                        <div class="d-grid gap-2 mt-3">
+                            {% for r in mesa_mapa_sel.reservas %}
+                                <div class="bg-white rounded-3 border p-2 px-3 small">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong>{{ r.hora }} · {{ r.cliente }}</strong>
+                                        <span class="sgr-pill {% if r.estado == 'activa' %}reservada{% elif r.estado == 'cumplida' %}libre{% else %}ocupada{% endif %}" style="font-size:10px;">{{ r.estado }}</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size:11px;">{{ r.documento }} · {{ r.num_personas }} personas</div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0 mt-2">Sin reservas registradas para esta mesa el {{ fecha_mapa }}.</p>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted small mb-0">Selecciona una mesa del mapa.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="row g-4 align-items-start">
     <!-- Listado y filtros -->
     <div class="col-12 col-xl-8">
         <div class="sgr-card overflow-hidden">
             <div class="p-4 border-bottom">
                 <form action="{% url 'reservas_lista' %}" method="GET" class="row g-2 align-items-end">
-                    <div class="col-12 col-md-4">
+                    <div class="col-12 col-md-4 position-relative">
                         <label class="form-label small fw-semibold mb-1">Cliente</label>
-                        <input type="search" name="q" value="{{ busqueda }}" placeholder="Nombre o cédula…" class="form-control">
+                        <input type="search"
+                               name="q"
+                               value="{{ busqueda }}"
+                               placeholder="Nombre o cédula…"
+                               data-autocomplete-tipo="clientes"
+                               data-autocomplete-submit="1"
+                               class="form-control">
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label small fw-semibold mb-1">Fecha</label>
@@ -189,18 +286,56 @@
 
     <!-- Formulario nueva reserva -->
     <div class="col-12 col-xl-4">
-        <form method="POST" action="{% url 'reservas_crear' %}" class="sgr-card p-4">
+        <form method="POST" action="{% url 'reservas_crear' %}" id="form-nueva-reserva" class="sgr-card p-4">
             {% csrf_token %}
+            <input type="hidden" name="modo_cliente" id="id_modo_cliente" value="existente">
+
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <h2 class="h6 fw-bold mb-0">Nueva reserva</h2>
-                <a href="{% url 'clientes_lista' %}" class="small text-decoration-none">+ Registrar cliente</a>
+                <button type="button" id="btn-toggle-cliente-nuevo" class="btn btn-link btn-sm p-0 text-decoration-none">
+                    + Cliente nuevo
+                </button>
             </div>
             <p class="text-muted small mb-3">Valida disponibilidad en PostgreSQL con <code>sp_crear_reserva</code>.</p>
 
-            <div class="mb-3">
-                <label for="{{ form.cliente_id.id_for_label }}" class="form-label fw-semibold small">{{ form.cliente_id.label }} *</label>
-                {{ form.cliente_id }}
+            <div id="bloque-cliente-existente">
+                <div class="mb-2 position-relative">
+                    <label for="id_res_cliente_buscar" class="form-label fw-semibold small">Buscar cliente (nombre o cédula)</label>
+                    <input type="text"
+                           id="id_res_cliente_buscar"
+                           class="form-control"
+                           placeholder="Escribe nombre o cédula…"
+                           data-autocomplete-tipo="clientes"
+                           data-autocomplete-target="#id_cliente_id"
+                           data-autocomplete-manual="1">
+                </div>
+                <div class="mb-3">
+                    <label for="{{ form.cliente_id.id_for_label }}" class="form-label fw-semibold small">{{ form.cliente_id.label }} *</label>
+                    {{ form.cliente_id }}
+                </div>
             </div>
+
+            <div id="bloque-cliente-nuevo" class="border rounded-4 p-3 mb-3 d-none" style="background:var(--sgr-fondo);">
+                <div class="fw-semibold small mb-2">Registrar cliente nuevo</div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <input type="text" name="nombres" class="form-control form-control-sm" placeholder="Nombres *">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" name="apellidos" class="form-control form-control-sm" placeholder="Apellidos *">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" name="documento" maxlength="10" class="form-control form-control-sm" placeholder="Cédula 10 dígitos *">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" name="telefono" class="form-control form-control-sm" placeholder="Teléfono">
+                    </div>
+                    <div class="col-12">
+                        <input type="email" name="correo" class="form-control form-control-sm" placeholder="Correo (opcional)">
+                    </div>
+                </div>
+            </div>
+
             <div class="mb-3">
                 <label for="{{ form.mesa_id.id_for_label }}" class="form-label fw-semibold small">{{ form.mesa_id.label }} *</label>
                 {{ form.mesa_id }}
@@ -280,6 +415,49 @@
         msgEl.textContent = "No se pudo consultar la disponibilidad en este momento.";
       });
   });
+
+  // Precargar mesa y fecha al pulsar "Nueva reserva en esta mesa"
+  const btnPrecargar = document.getElementById("btn-precargar-mesa-reserva");
+  const selMesa = document.getElementById("id_res_mesa");
+  const inpFecha = document.getElementById("id_res_fecha");
+  const formNueva = document.getElementById("form-nueva-reserva");
+  if (btnPrecargar && selMesa && inpFecha && formNueva) {
+    btnPrecargar.addEventListener("click", function () {
+      selMesa.value = btnPrecargar.getAttribute("data-mesa-id") || selMesa.value;
+      inpFecha.value = btnPrecargar.getAttribute("data-fecha") || inpFecha.value;
+      formNueva.scrollIntoView({ behavior: "smooth", block: "center" });
+      const horaEl = document.getElementById("id_res_hora");
+      if (horaEl) horaEl.focus();
+    });
+  }
+
+  // Autocompletado cliente en formulario de reserva
+  const inpCliRes = document.getElementById("id_res_cliente_buscar");
+  const selCliRes = document.getElementById("id_cliente_id");
+  if (inpCliRes && selCliRes && window.SGRAutocompletar) {
+    window.SGRAutocompletar.init({
+      input: inpCliRes,
+      tipo: "clientes",
+      onSelect: function (item) {
+        if (item.id !== undefined) selCliRes.value = String(item.id);
+      }
+    });
+  }
+
+  // Alternar cliente existente vs nuevo
+  const btnToggleCli = document.getElementById("btn-toggle-cliente-nuevo");
+  const blkExist = document.getElementById("bloque-cliente-existente");
+  const blkNuevo = document.getElementById("bloque-cliente-nuevo");
+  const inpModo = document.getElementById("id_modo_cliente");
+  if (btnToggleCli && blkExist && blkNuevo && inpModo) {
+    btnToggleCli.addEventListener("click", function () {
+      const esNuevo = inpModo.value !== "nuevo";
+      inpModo.value = esNuevo ? "nuevo" : "existente";
+      blkExist.classList.toggle("d-none", esNuevo);
+      blkNuevo.classList.toggle("d-none", !esNuevo);
+      btnToggleCli.textContent = esNuevo ? "← Usar cliente existente" : "+ Cliente nuevo";
+    });
+  }
 })();
 </script>
 {% endblock %}
