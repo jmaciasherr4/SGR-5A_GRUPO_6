@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Predicciones - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Analítica predictiva (P1 · P4 · P6)</div>
+        <h1 class="h3 fw-bold mb-1">Predicciones de demanda</h1>
+        <p class="text-muted small mb-0">
+            Proyección para <strong>{{ nombre_dia }} {{ fecha_objetivo|date:"d/m/Y" }}</strong> basada en el promedio de las últimas 4 semanas del mismo día (hora Guayaquil).
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <form action="{% url 'reportes_predicciones' %}" method="GET" class="d-flex gap-2 align-items-center">
+            <input type="date" name="fecha" value="{{ fecha_objetivo|date:'Y-m-d' }}" class="form-control">
+            <button type="submit" class="btn btn-sgr-primario px-3">Proyectar</button>
+        </form>
+        <a href="{% url 'reportes_index' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-arrow-left"></i>
+            <span>Volver a reportes</span>
+        </a>
+    </div>
+</div>
+
+{% if advertencia_historial %}
+    <div class="alert alert-warning rounded-4 mb-4 d-flex align-items-center gap-2">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ advertencia_historial }}</span>
+    </div>
+{% endif %}
+
+<!-- P6: Venta total esperada en USD -->
+<div class="row g-4 mb-4 align-items-stretch">
+    <div class="col-12 col-xl-5">
+        <section class="sgr-hero-metric h-100 d-flex flex-column justify-content-between">
+            <div class="position-relative" style="z-index:1;">
+                <div class="text-uppercase fw-semibold" style="font-size:10px;letter-spacing:0.13em;opacity:0.78;">
+                    P6 · Venta esperada ({{ nombre_dia }} {{ fecha_objetivo|date:"d/m" }})
+                </div>
+                <div class="fw-bold mt-2 font-monospace" style="font-size:clamp(2rem, 3.2vw, 2.7rem);line-height:1.05;">
+                    ${{ p6_datos.promedio_venta|floatformat:2 }} <span class="fs-6 fw-semibold" style="opacity:0.7;">USD</span>
+                </div>
+                <div class="small mt-1" style="opacity:0.85;">Basado en {{ p6_datos.dias_incluidos }} semana(s) de historial entregado</div>
+            </div>
+            <div class="position-relative mt-3 rounded-4 p-3" style="z-index:1;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);">
+                <div class="row g-2 small">
+                    <div class="col-6">
+                        <div style="font-size:10px;opacity:0.78;">Mínimo histórico</div>
+                        <div class="fw-bold font-monospace">${{ p6_datos.minimo_historico|floatformat:2 }}</div>
+                    </div>
+                    <div class="col-6 border-start border-white border-opacity-25">
+                        <div style="font-size:10px;opacity:0.78;">Máximo histórico</div>
+                        <div class="fw-bold font-monospace">${{ p6_datos.maximo_historico|floatformat:2 }}</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-12 col-xl-7">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">P6 · Ventas últimos 7 días vs. proyección</h2>
+            <p class="text-muted small mb-3">Comparativa de ingresos reales previos frente al promedio esperado</p>
+            <div style="height:210px;">
+                <canvas id="chart-p6"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- P1 y P4 -->
+<div class="row g-4">
+    <div class="col-12 col-lg-6">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">P1 · Pedidos esperados por franja horaria</h2>
+            <p class="text-muted small mb-3">Franjas de atención de 10:00 a 22:00 (hora Guayaquil)</p>
+            <div style="height:280px;">
+                <canvas id="chart-p1"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-1">P4 · Top 10 platos activos esperados</h2>
+            <p class="text-muted small mb-3">Unidades promedio proyectadas para el día seleccionado</p>
+            {% if p4_datos %}
+                <div style="height:280px;">
+                    <canvas id="chart-p4"></canvas>
+                </div>
+            {% else %}
+                <p class="text-muted small mb-0 text-center py-5">Sin demanda histórica suficiente para listar platos.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{{ graficos_pred|json_script:"datos-graficos-predicciones" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  const el = document.getElementById("datos-graficos-predicciones");
+  if (!el || typeof Chart === "undefined") return;
+  const datos = JSON.parse(el.textContent);
+  const styles = getComputedStyle(document.documentElement);
+  const primario = (styles.getPropertyValue("--sgr-primario") || "#5E4B8E").trim();
+
+  const ctxP6 = document.getElementById("chart-p6");
+  if (ctxP6) {
+    const labels6 = datos.p6.labels || [];
+    const vals6 = datos.p6.values || [];
+    new Chart(ctxP6, {
+      type: "line",
+      data: {
+        labels: labels6,
+        datasets: [
+          {
+            label: "Ventas reales ($)",
+            data: vals6,
+            borderColor: primario,
+            backgroundColor: "rgba(94,75,142,0.14)",
+            fill: true,
+            tension: 0.3
+          },
+          {
+            label: "Proyección ($)",
+            data: labels6.map(function () { return datos.p6.proyeccion || 0; }),
+            borderColor: "#16a34a",
+            borderDash: [6, 4],
+            pointRadius: 0
+          }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  const ctxP1 = document.getElementById("chart-p1");
+  if (ctxP1) {
+    new Chart(ctxP1, {
+      type: "bar",
+      data: {
+        labels: datos.p1.labels || [],
+        datasets: [{
+          label: "Pedidos promedio",
+          data: datos.p1.values || [],
+          backgroundColor: primario,
+          borderRadius: 6
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  const ctxP4 = document.getElementById("chart-p4");
+  if (ctxP4 && datos.p4 && (datos.p4.labels || []).length) {
+    new Chart(ctxP4, {
+      type: "bar",
+      data: {
+        labels: datos.p4.labels,
+        datasets: [{
+          label: "Unidades esperadas",
+          data: datos.p4.values,
+          backgroundColor: "#0d9488",
+          borderRadius: 6
+        }]
+      },
+      options: { indexAxis: "y", responsive: true, maintainAspectRatio: false }
+    });
+  }
+})();
+</script>
+{% endblock %}
