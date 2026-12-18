@@ -56,6 +56,15 @@
                     <div class="text-danger small mt-1">{{ form.telefono.errors.0 }}</div>
                 {% endif %}
             </div>
+            <div class="col-12">
+                <label for="{{ form.correo.id_for_label }}" class="form-label fw-semibold small">
+                    Correo electrónico
+                </label>
+                {{ form.correo }}
+                {% if form.correo.errors %}
+                    <div class="text-danger small mt-1">{{ form.correo.errors.0 }}</div>
+                {% endif %}
+            </div>
         </div>
 
         <div class="d-flex justify-content-end gap-2 mt-4">

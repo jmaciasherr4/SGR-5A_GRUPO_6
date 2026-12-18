@@ -31,6 +31,8 @@
                                name="q"
                                value="{{ busqueda }}"
                                placeholder="Buscar por nombre o cédula…"
+                               data-autocomplete-tipo="clientes"
+                               data-autocomplete-submit="1"
                                class="form-control"
                                style="padding-left:36px;min-width:220px;">
                     </div>
@@ -49,7 +51,7 @@
                         <tr class="text-muted text-uppercase" style="font-size:11px;letter-spacing:0.05em;">
                             <th class="ps-4 py-3">Nombres y apellidos</th>
                             <th class="py-3">Cédula</th>
-                            <th class="py-3">Teléfono</th>
+                            <th class="py-3">Teléfono / Correo</th>
                             <th class="py-3">Categoría</th>
                             <th class="py-3">Registrado</th>
                             <th class="pe-4 py-3 text-end">Acciones</th>
@@ -68,7 +70,12 @@
                                     </div>
                                 </td>
                                 <td class="font-monospace small text-muted">{{ c.documento }}</td>
-                                <td class="small text-muted">{{ c.telefono }}</td>
+                                <td class="small text-muted">
+                                    <div>{{ c.telefono }}</div>
+                                    {% if c.correo %}
+                                        <div class="text-truncate" style="max-width:200px;font-size:11px;">{{ c.correo }}</div>
+                                    {% endif %}
+                                </td>
                                 <td>
                                     {% if c.categoria == 'frecuente' %}
                                         <span class="sgr-pill libre">Frecuente</span>
@@ -111,9 +118,21 @@
                 </table>
             </div>
 
-            <div class="px-4 py-3 border-top d-flex justify-content-between text-muted small">
-                <span>Mostrando {{ clientes|length }} de {{ total_general }} clientes</span>
-                <span>Cédula única de 10 dígitos</span>
+            <div class="px-4 py-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 text-muted small">
+                <span>Mostrando {{ clientes|length }} de {{ total_filtrados }} (total: {{ total_general }})</span>
+                {% if page_obj.paginator.num_pages > 1 %}
+                    <nav aria-label="Paginación de clientes" class="d-flex gap-1">
+                        {% if page_obj.has_previous %}
+                            <a href="?page={{ page_obj.previous_page_number }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}" class="btn btn-sgr-secundario btn-sm px-3">Anterior</a>
+                        {% endif %}
+                        <span class="px-2 align-self-center">Pág. {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                        {% if page_obj.has_next %}
+                            <a href="?page={{ page_obj.next_page_number }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}" class="btn btn-sgr-secundario btn-sm px-3">Siguiente</a>
+                        {% endif %}
+                    </nav>
+                {% else %}
+                    <span>Cédula única de 10 dígitos</span>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -170,13 +189,23 @@
                     {% endif %}
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-3">
                     <label for="{{ form.telefono.id_for_label }}" class="form-label fw-semibold small">
                         Teléfono
                     </label>
                     {{ form.telefono }}
                     {% if form.telefono.errors %}
                         <div class="text-danger small mt-1">{{ form.telefono.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-4">
+                    <label for="{{ form.correo.id_for_label }}" class="form-label fw-semibold small">
+                        Correo electrónico
+                    </label>
+                    {{ form.correo }}
+                    {% if form.correo.errors %}
+                        <div class="text-danger small mt-1">{{ form.correo.errors.0 }}</div>
                     {% endif %}
                 </div>
 
