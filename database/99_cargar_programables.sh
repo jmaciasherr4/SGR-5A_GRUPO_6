@@ -31,5 +31,6 @@ cargar programables/04_vistas.sql
 cargar programables/05_procedimientos.sql
 cargar programables/07_correcciones.sql
 cargar cambios/02_mejoras_docente.sql
+cargar cambios/03_desglose_iva_incluido.sql
 
 echo ">> Elementos programables y configuración cargados."
