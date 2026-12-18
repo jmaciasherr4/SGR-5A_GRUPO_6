@@ -314,3 +314,240 @@ def index(request: HttpRequest) -> HttpResponse:
             'graficos_datos': graficos_datos,
         },
     )
+
+
+_DIAS_SEMANA_ES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+
+
+@roles_permitidos('administrador')
+def predicciones(request: HttpRequest) -> HttpResponse:
+    """
+    Predicciones P1, P4 y P6 dentro de Reportes (solo administrador):
+    Promedio de las últimas 4 semanas del mismo día de la semana en zona
+    America/Guayaquil usando consultas SQL parametrizadas sin crear objetos en BD.
+    """
+    hoy = timezone.localdate()
+    fecha_defecto = hoy + timedelta(days=1)
+    fecha_raw = (request.GET.get('fecha') or '').strip()
+
+    fecha_objetivo = fecha_defecto
+    if fecha_raw:
+        try:
+            fecha_objetivo = date.fromisoformat(fecha_raw)
+        except ValueError:
+            messages.warning(request, 'Formato de fecha inválido; se utilizó el día siguiente por defecto.')
+            fecha_objetivo = fecha_defecto
+
+    # Python weekday(): 0=Lunes..6=Domingo -> PostgreSQL DOW: 0=Domingo..6=Sábado
+    dow_pg = (fecha_objetivo.weekday() + 1) % 7
+    nombre_dia = _DIAS_SEMANA_ES[fecha_objetivo.weekday()]
+    semanas = 4
+
+    with connection.cursor() as cursor:
+        # P1: Pedidos esperados por franja horaria (10:00 a 22:00)
+        cursor.execute(
+            '''
+            WITH dias_referencia AS (
+                SELECT DISTINCT (creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha_ref
+                FROM pedido
+                WHERE estado = 'entregado'
+                  AND EXTRACT(DOW FROM (creado_en AT TIME ZONE 'America/Guayaquil')) = %s
+                  AND (creado_en AT TIME ZONE 'America/Guayaquil')::date < %s
+                  AND (creado_en AT TIME ZONE 'America/Guayaquil')::date >= %s::date - (%s * 7)
+                ORDER BY fecha_ref DESC
+                LIMIT %s
+            ),
+            pedidos_referencia AS (
+                SELECT
+                    EXTRACT(HOUR FROM (p.creado_en AT TIME ZONE 'America/Guayaquil'))::INT AS hora,
+                    COUNT(*) AS conteo_pedidos,
+                    (p.creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha_dia
+                FROM pedido p
+                INNER JOIN dias_referencia dr
+                    ON (p.creado_en AT TIME ZONE 'America/Guayaquil')::date = dr.fecha_ref
+                WHERE p.estado = 'entregado'
+                GROUP BY hora, fecha_dia
+            ),
+            dias_encontrados AS (
+                SELECT COUNT(*)::INT AS total FROM dias_referencia
+            )
+            SELECT
+                h.hora,
+                ROUND(AVG(COALESCE(pr.conteo_pedidos, 0)), 1)::FLOAT AS promedio,
+                COALESCE(SUM(pr.conteo_pedidos), 0)::INT AS total_historico,
+                (SELECT total FROM dias_encontrados) AS dias_incluidos
+            FROM (SELECT generate_series(10, 22) AS hora) h
+            LEFT JOIN pedidos_referencia pr ON pr.hora = h.hora
+            GROUP BY h.hora
+            ORDER BY h.hora;
+            ''',
+            [dow_pg, fecha_objetivo, fecha_objetivo, semanas, semanas],
+        )
+        filas_p1 = cursor.fetchall()
+        dias_incluidos_p1 = int(filas_p1[0][3]) if filas_p1 else 0
+        p1_datos = [
+            {'hora': int(r[0]), 'etiqueta': f'{int(r[0]):02d}:00', 'promedio': float(r[1]), 'total_historico': int(r[2])}
+            for r in filas_p1
+        ]
+
+        # P4: Top 10 platos activos más esperados
+        cursor.execute(
+            '''
+            WITH dias_referencia AS (
+                SELECT DISTINCT (creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha_ref
+                FROM pedido
+                WHERE estado = 'entregado'
+                  AND EXTRACT(DOW FROM (creado_en AT TIME ZONE 'America/Guayaquil')) = %s
+                  AND (creado_en AT TIME ZONE 'America/Guayaquil')::date < %s
+                  AND (creado_en AT TIME ZONE 'America/Guayaquil')::date >= %s::date - (%s * 7)
+                ORDER BY fecha_ref DESC
+                LIMIT %s
+            ),
+            dias_encontrados AS (
+                SELECT COUNT(*)::INT AS total FROM dias_referencia
+            ),
+            unidades_por_dia AS (
+                SELECT
+                    dp.plato_id,
+                    (p.creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha_dia,
+                    SUM(dp.cantidad)::INT AS unidades
+                FROM detalle_pedido dp
+                INNER JOIN pedido p ON dp.pedido_id = p.id
+                INNER JOIN dias_referencia dr
+                    ON (p.creado_en AT TIME ZONE 'America/Guayaquil')::date = dr.fecha_ref
+                WHERE p.estado = 'entregado'
+                GROUP BY dp.plato_id, fecha_dia
+            )
+            SELECT
+                pl.id,
+                pl.nombre,
+                cm.nombre AS categoria,
+                ROUND(AVG(COALESCE(upd.unidades, 0)), 1)::FLOAT AS promedio_unidades,
+                COALESCE(SUM(upd.unidades), 0)::INT AS total_historico,
+                (SELECT total FROM dias_encontrados) AS dias_incluidos
+            FROM plato pl
+            INNER JOIN categoria_menu cm ON pl.categoria_id = cm.id
+            LEFT JOIN unidades_por_dia upd ON upd.plato_id = pl.id
+            WHERE pl.activo = TRUE
+            GROUP BY pl.id, pl.nombre, cm.nombre
+            HAVING COALESCE(SUM(upd.unidades), 0) > 0
+            ORDER BY promedio_unidades DESC, pl.nombre
+            LIMIT 10;
+            ''',
+            [dow_pg, fecha_objetivo, fecha_objetivo, semanas, semanas],
+        )
+        filas_p4 = cursor.fetchall()
+        p4_datos = [
+            {
+                'plato_id': int(r[0]),
+                'nombre': r[1],
+                'categoria': r[2],
+                'promedio_unidades': float(r[3]),
+                'total_historico': int(r[4]),
+            }
+            for r in filas_p4
+        ]
+
+        # P6: Venta total esperada en USD (promedio, máximo y mínimo) + últimos 7 días
+        cursor.execute(
+            '''
+            WITH dias_referencia AS (
+                SELECT DISTINCT (creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha_ref
+                FROM pedido
+                WHERE estado = 'entregado'
+                  AND EXTRACT(DOW FROM (creado_en AT TIME ZONE 'America/Guayaquil')) = %s
+                  AND (creado_en AT TIME ZONE 'America/Guayaquil')::date < %s
+                  AND (creado_en AT TIME ZONE 'America/Guayaquil')::date >= %s::date - (%s * 7)
+                ORDER BY fecha_ref DESC
+                LIMIT %s
+            ),
+            ventas_por_dia AS (
+                SELECT
+                    (p.creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha_dia,
+                    SUM(p.total) AS venta_dia
+                FROM pedido p
+                INNER JOIN dias_referencia dr
+                    ON (p.creado_en AT TIME ZONE 'America/Guayaquil')::date = dr.fecha_ref
+                WHERE p.estado = 'entregado'
+                GROUP BY fecha_dia
+            )
+            SELECT
+                COALESCE(ROUND(AVG(venta_dia), 2), 0)::FLOAT AS promedio_venta,
+                COALESCE(ROUND(MAX(venta_dia), 2), 0)::FLOAT AS maximo_historico,
+                COALESCE(ROUND(MIN(venta_dia), 2), 0)::FLOAT AS minimo_historico,
+                COUNT(*)::INT AS dias_incluidos
+            FROM ventas_por_dia;
+            ''',
+            [dow_pg, fecha_objetivo, fecha_objetivo, semanas, semanas],
+        )
+        fila_p6 = cursor.fetchone() or (0.0, 0.0, 0.0, 0)
+
+        cursor.execute(
+            '''
+            SELECT
+                (p.creado_en AT TIME ZONE 'America/Guayaquil')::date AS fecha,
+                ROUND(SUM(p.total), 2)::FLOAT AS venta_total
+            FROM pedido p
+            WHERE p.estado = 'entregado'
+              AND (p.creado_en AT TIME ZONE 'America/Guayaquil')::date >= %s::date - 7
+              AND (p.creado_en AT TIME ZONE 'America/Guayaquil')::date < %s
+            GROUP BY fecha
+            ORDER BY fecha ASC;
+            ''',
+            [fecha_objetivo, fecha_objetivo],
+        )
+        ultimos_7 = [
+            {'fecha': r[0].strftime('%d/%m'), 'venta_total': float(r[1])}
+            for r in cursor.fetchall()
+        ]
+
+    p6_datos = {
+        'promedio_venta': float(fila_p6[0]),
+        'maximo_historico': float(fila_p6[1]),
+        'minimo_historico': float(fila_p6[2]),
+        'dias_incluidos': int(fila_p6[3]),
+        'ultimos_7_dias': ultimos_7,
+    }
+
+    advertencia_historial = None
+    if dias_incluidos_p1 == 0:
+        advertencia_historial = (
+            f'No existe historial de pedidos entregados en los últimos {semanas} '
+            f'{nombre_dia.lower()} anteriores al {fecha_objetivo.strftime("%d/%m/%Y")}.'
+        )
+    elif dias_incluidos_p1 < semanas:
+        advertencia_historial = (
+            f'Solo se encontraron {dias_incluidos_p1} semana(s) de historial para {nombre_dia}. '
+            'La precisión mejorará al acumular al menos 4 semanas.'
+        )
+
+    graficos_pred = {
+        'p1': {
+            'labels': [x['etiqueta'] for x in p1_datos],
+            'values': [x['promedio'] for x in p1_datos],
+        },
+        'p4': {
+            'labels': [x['nombre'] for x in p4_datos],
+            'values': [x['promedio_unidades'] for x in p4_datos],
+        },
+        'p6': {
+            'labels': [x['fecha'] for x in ultimos_7],
+            'values': [x['venta_total'] for x in ultimos_7],
+            'proyeccion': p6_datos['promedio_venta'],
+        },
+    }
+
+    return render(
+        request,
+        'reportes/predicciones.html',
+        {
+            'fecha_objetivo': fecha_objetivo,
+            'nombre_dia': nombre_dia,
+            'dias_incluidos': dias_incluidos_p1,
+            'advertencia_historial': advertencia_historial,
+            'p1_datos': p1_datos,
+            'p4_datos': p4_datos,
+            'p6_datos': p6_datos,
+            'graficos_pred': graficos_pred,
+        },
+    )
