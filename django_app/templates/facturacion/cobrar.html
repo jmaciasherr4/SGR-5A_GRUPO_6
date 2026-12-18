@@ -7,7 +7,10 @@
     <div>
         <div class="sgr-eyebrow">Caja y cobros</div>
         <h1 class="h3 fw-bold mb-1">Facturar pedido #{{ pedido.id }}</h1>
-        <p class="text-muted small mb-0">Desglose calculado con <code>fn_desglose_pedido</code> (IVA {{ iva_porcentaje }}%) y emisión mediante <code>sp_generar_factura</code>.</p>
+        <p class="text-muted small mb-0">
+            {% if pedido.tipo == 'mesa' and pedido.mesa %}Mesa {{ pedido.mesa.numero|stringformat:"02d" }}{% else %}Para llevar{% endif %}
+            · Desglose <code>fn_desglose_pedido</code> (IVA {{ iva_porcentaje }}%) y pago mixto vía <code>sp_generar_factura</code>.
+        </p>
     </div>
     <a href="{% url 'facturacion_lista' %}" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
         <i class="bi bi-arrow-left"></i>
@@ -16,7 +19,7 @@
 </div>
 
 <div class="row g-4 align-items-start">
-    <div class="col-12 col-lg-7">
+    <div class="col-12 col-lg-6">
         <div class="sgr-card overflow-hidden">
             <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
                 <h2 class="h6 fw-bold mb-0">Ítems del pedido #{{ pedido.id }}</h2>
@@ -28,7 +31,8 @@
                         <tr class="text-muted text-uppercase" style="font-size:11px;">
                             <th class="ps-4 py-3">Plato</th>
                             <th class="py-3 text-center">Cantidad</th>
-                            <th class="py-3 text-end">Precio</th>
+                            <th class="py-3 text-end">P. unit.</th>
+                            <th class="pe-4 py-3 text-end">Subtotal</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -37,52 +41,147 @@
                                 <td class="ps-4 fw-semibold">{{ d.plato.nombre }}</td>
                                 <td class="text-center">{{ d.cantidad }}</td>
                                 <td class="text-end font-monospace">${{ d.precio_unitario|floatformat:2 }}</td>
+                                <td class="pe-4 text-end font-monospace fw-semibold">${{ d.subtotal_linea|floatformat:2 }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-        </div>
-    </div>
 
-    <div class="col-12 col-lg-5">
-        <div class="sgr-card p-4">
-            <h2 class="h6 fw-bold mb-3">Desglose y forma de pago</h2>
-
-            <div class="p-3 rounded-4 border mb-4" style="background:var(--sgr-fondo);">
+            <div class="p-4 border-top" style="background:var(--sgr-fondo);">
                 <div class="d-flex justify-content-between small mb-2">
-                    <span class="text-muted">Subtotal base (fn_desglose_pedido)</span>
+                    <span class="text-muted">Subtotal (sin IVA) — fn_desglose_pedido</span>
                     <span class="font-monospace">${{ desglose.subtotal|floatformat:2 }}</span>
                 </div>
                 <div class="d-flex justify-content-between small mb-2">
                     <span class="text-muted">IVA configurado ({{ iva_porcentaje }}%)</span>
                     <span class="font-monospace">${{ desglose.iva|floatformat:2 }}</span>
                 </div>
-                <div class="d-flex justify-content-between small border-top pt-2 mb-2">
-                    <span class="text-muted">Total referencial con IVA</span>
-                    <span class="font-monospace">${{ desglose.total|floatformat:2 }}</span>
-                </div>
                 <div class="d-flex justify-content-between align-items-center border-top pt-2">
                     <span class="fw-bold">Total factura (según pedido)</span>
-                    <span class="fs-4 fw-bold font-monospace" style="color:var(--sgr-primario);">${{ pedido.total|floatformat:2 }}</span>
+                    <span class="fs-4 fw-bold font-monospace" style="color:var(--sgr-primario);">${{ desglose.total|floatformat:2 }}</span>
+                </div>
+                <div class="text-muted mt-1" style="font-size:11px;">
+                    Los precios del menú ya incluyen IVA ({{ iva_porcentaje }}%). Base imponible + IVA = Total.
                 </div>
             </div>
+        </div>
+    </div>
 
-            <form action="{% url 'facturacion_cobrar' pedido.id %}" method="POST">
+    <div class="col-12 col-lg-6">
+        <div class="sgr-card p-4">
+            <h2 class="h6 fw-bold mb-3">Pagos mixtos y comprobante por correo</h2>
+
+            <form action="{% url 'facturacion_cobrar' pedido.id %}" method="POST" id="form-cobrar-mixto">
                 {% csrf_token %}
-                <div class="mb-4">
-                    <label class="form-label fw-semibold small">Forma de pago <span class="text-danger">*</span></label>
-                    <div class="d-grid gap-2">
-                        {% for valor, etiqueta in formas_pago %}
-                            <label class="border rounded-3 p-3 d-flex align-items-center gap-2 bg-white" style="cursor:pointer;min-height:44px;">
-                                <input class="form-check-input m-0" type="radio" name="forma_pago" value="{{ valor }}" {% if forloop.first %}checked{% endif %}>
-                                <span class="fw-semibold small">{{ etiqueta }}</span>
-                            </label>
+
+                <!-- Líneas de pago -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label fw-semibold small mb-0">Formas de pago <span class="text-danger">*</span></label>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="btn-pagar-resto" class="btn btn-sgr-secundario btn-sm px-2">Pagar el resto</button>
+                            <button type="button" id="btn-agregar-pago" class="btn btn-sgr-secundario btn-sm px-2">
+                                <i class="bi bi-plus-lg"></i> Agregar otra forma de pago
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="contenedor-pagos" class="d-grid gap-2">
+                        {% for pg in pagos_previos %}
+                        <div class="fila-pago border rounded-4 p-3 bg-white">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-12 col-sm-5">
+                                    <label class="form-label small text-muted mb-1">Forma</label>
+                                    <select name="pagos_forma" class="form-select select-forma-pago">
+                                        {% for val, etq in formas_pago %}
+                                            <option value="{{ val }}" {% if pg.forma_pago == val %}selected{% endif %}>{{ etq }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-8 col-sm-4">
+                                    <label class="form-label small text-muted mb-1">Monto ($)</label>
+                                    <input type="number" name="pagos_monto" step="0.01" min="0.01" value="{{ pg.monto }}" class="form-control input-monto-pago" placeholder="0.00" required>
+                                </div>
+                                <div class="col-4 col-sm-3 text-end">
+                                    <button type="button" class="btn btn-sgr-danger-soft w-100 btn-quitar-pago" title="Quitar línea" {% if pagos_previos|length <= 1 %}disabled{% endif %}>
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- Detalle opcional para efectivo (cambio informativo, no se almacena) -->
+                            <div class="bloque-efectivo row g-2 align-items-center mt-2 pt-2 border-top {% if pg.forma_pago != 'efectivo' %}d-none{% endif %}">
+                                <div class="col-6">
+                                    <label class="form-label small text-muted mb-0">Recibido en efectivo (opcional)</label>
+                                    <input type="number" step="0.01" min="0" class="form-control form-control-sm input-recibido-efectivo" placeholder="Ej. 25.00">
+                                </div>
+                                <div class="col-6 text-end">
+                                    <div class="small text-muted">Cambio informativo</div>
+                                    <div class="fw-bold font-monospace texto-cambio-efectivo">$0.00</div>
+                                </div>
+                            </div>
+                        </div>
                         {% endfor %}
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-sgr-primario w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                <!-- Resumen en vivo de pagos -->
+                <div class="p-3 rounded-4 border mb-3" style="background:var(--sgr-fondo);">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Total de la factura</span>
+                        <span id="cobro-total-factura" class="fw-bold font-monospace">${{ desglose.total|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Total asignado</span>
+                        <span id="cobro-total-asignado" class="fw-bold font-monospace">$0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small border-top pt-2 mt-1">
+                        <span id="cobro-restante-label" class="fw-semibold">Importe restante</span>
+                        <div class="text-end">
+                            <span id="cobro-restante" class="fw-bold font-monospace">$0.00</span>
+                            <div id="cobro-restante-detalle" class="small text-muted" style="font-size:11px;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="cobro-estado-alerta" class="alert alert-warning py-2 px-3 small d-none mb-4" role="alert"></div>
+
+                <!-- Cliente y envío opcional de comprobante (D) -->
+                <div class="border rounded-4 p-3 mb-4">
+                    <div class="fw-semibold small mb-2">Cliente y comprobante por correo (opcional)</div>
+                    <div class="mb-2 position-relative">
+                        <label for="cobro-cliente-buscar" class="form-label small text-muted mb-1">Buscar cliente (nombre o cédula)</label>
+                        <input type="text"
+                               id="cobro-cliente-buscar"
+                               name="cliente_busqueda"
+                               value="{{ cliente_previo }}"
+                               class="form-control"
+                               placeholder="Escribe nombre o cédula…"
+                               data-autocomplete-tipo="clientes"
+                               data-autocomplete-manual="1">
+                    </div>
+                    <div class="mb-2">
+                        <label for="cobro-correo-destino" class="form-label small text-muted mb-1">Correo electrónico para comprobante</label>
+                        <input type="email"
+                               id="cobro-correo-destino"
+                               name="correo_destino"
+                               value="{{ correo_previo }}"
+                               class="form-control"
+                               placeholder="cliente@correo.com">
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               value="1"
+                               id="chk-enviar-comprobante"
+                               name="enviar_comprobante_chk"
+                               {% if enviar_por_defecto and correo_previo %}checked{% endif %}>
+                        <label class="form-check-label small" for="chk-enviar-comprobante">
+                            Enviar comprobante por correo al confirmar la factura
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" id="btn-emitir-factura" class="btn btn-sgr-primario w-100 d-inline-flex align-items-center justify-content-center gap-2">
                     <i class="bi bi-check2-circle"></i>
                     <span>Emitir factura</span>
                 </button>
@@ -90,4 +189,286 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+
+  function parsearMonto(raw, permitirCero) {
+    const txt = String(raw == null ? "" : raw).trim().replace(",", ".");
+    if (txt === "") {
+      return { vacio: true, valido: false, cents: 0 };
+    }
+    if (!/^\d+(\.\d{1,2})?$/.test(txt)) {
+      const n = Number(txt);
+      if (!Number.isFinite(n) || n < 0) {
+        return { vacio: false, valido: false, cents: 0 };
+      }
+      const c = Math.round(n * 100);
+      return { vacio: false, valido: permitirCero ? c >= 0 : c > 0, cents: c };
+    }
+    const cents = Math.round(Number(txt) * 100);
+    return { vacio: false, valido: permitirCero ? cents >= 0 : cents > 0, cents: cents };
+  }
+
+  function formatearDolares(cents) {
+    const abs = (Math.abs(cents) / 100).toFixed(2);
+    return (cents < 0 ? "-$" : "$") + abs;
+  }
+
+  const TOTAL_FACTURA_CENTS = parsearMonto("{{ total_factura_punto }}", true).cents;
+  const ENVIAR_CONFIG = {{ enviar_por_defecto|yesno:"true,false" }};
+  const formCobrar = document.getElementById("form-cobrar-mixto");
+  const contenedor = document.getElementById("contenedor-pagos");
+  const btnAgregar = document.getElementById("btn-agregar-pago");
+  const btnResto = document.getElementById("btn-pagar-resto");
+  const btnEmitir = document.getElementById("btn-emitir-factura");
+  const elAsignado = document.getElementById("cobro-total-asignado");
+  const elRestante = document.getElementById("cobro-restante");
+  const elRestanteLabel = document.getElementById("cobro-restante-label");
+  const elRestanteDetalle = document.getElementById("cobro-restante-detalle");
+  const elAlerta = document.getElementById("cobro-estado-alerta");
+
+  let avisoTemporal = "";
+  let ultimoEstado = { puedeEmitir: false, motivo: "" };
+
+  function actualizarFilaEfectivo(fila, montoObj) {
+    const sel = fila.querySelector(".select-forma-pago");
+    const bloque = fila.querySelector(".bloque-efectivo");
+    const inpRec = fila.querySelector(".input-recibido-efectivo");
+    const txtCambio = fila.querySelector(".texto-cambio-efectivo");
+    if (!sel || !bloque) return { ok: true };
+
+    const esEfec = sel.value === "efectivo";
+    bloque.classList.toggle("d-none", !esEfec);
+    if (!esEfec || !inpRec || !txtCambio) {
+      return { ok: true };
+    }
+
+    const rec = parsearMonto(inpRec.value, true);
+    if (rec.vacio) {
+      txtCambio.textContent = "$0.00";
+      txtCambio.className = "fw-bold font-monospace texto-cambio-efectivo text-muted";
+      return { ok: true };
+    }
+    if (!rec.valido) {
+      txtCambio.textContent = "Valor inválido";
+      txtCambio.className = "fw-bold font-monospace texto-cambio-efectivo text-danger";
+      return { ok: false, motivo: "El valor recibido en efectivo no es válido." };
+    }
+    if (montoObj.valido && rec.cents < montoObj.cents) {
+      const faltaCents = montoObj.cents - rec.cents;
+      txtCambio.textContent = "Falta " + formatearDolares(faltaCents);
+      txtCambio.className = "fw-bold font-monospace texto-cambio-efectivo text-danger";
+      return {
+        ok: false,
+        motivo: "El efectivo recibido es menor al monto asignado (faltan " + formatearDolares(faltaCents) + ")."
+      };
+    }
+    const cambioCents = montoObj.valido ? Math.max(0, rec.cents - montoObj.cents) : rec.cents;
+    txtCambio.textContent = formatearDolares(cambioCents);
+    txtCambio.className = "fw-bold font-monospace texto-cambio-efectivo text-success";
+    return { ok: true };
+  }
+
+  function recalcularPagos(mantenerAviso) {
+    if (!mantenerAviso) {
+      avisoTemporal = "";
+    }
+    const filas = contenedor.querySelectorAll(".fila-pago");
+    let asignadoCents = 0;
+    let hayVacios = false;
+    let hayInvalidos = false;
+    let motivoEfectivo = "";
+
+    filas.forEach(function (fila) {
+      const inp = fila.querySelector(".input-monto-pago");
+      const m = parsearMonto(inp ? inp.value : "", false);
+      if (m.vacio) {
+        hayVacios = true;
+      } else if (!m.valido) {
+        hayInvalidos = true;
+      } else {
+        asignadoCents += m.cents;
+      }
+
+      const resEfec = actualizarFilaEfectivo(fila, m);
+      if (!resEfec.ok && !motivoEfectivo) {
+        motivoEfectivo = resEfec.motivo;
+      }
+
+      const btnQ = fila.querySelector(".btn-quitar-pago");
+      if (btnQ) btnQ.disabled = filas.length <= 1;
+    });
+
+    const restanteCents = TOTAL_FACTURA_CENTS - asignadoCents;
+    elAsignado.textContent = formatearDolares(asignadoCents);
+    elRestante.textContent = formatearDolares(restanteCents);
+
+    if (restanteCents === 0) {
+      elRestanteLabel.textContent = "Importe restante";
+      elRestante.className = "fw-bold font-monospace text-success";
+      elRestanteDetalle.textContent = "Cuadrado";
+      elRestanteDetalle.className = "small text-success";
+    } else if (restanteCents > 0) {
+      elRestanteLabel.textContent = "Importe restante";
+      elRestante.className = "fw-bold font-monospace text-danger";
+      elRestanteDetalle.textContent = "Faltan " + formatearDolares(restanteCents);
+      elRestanteDetalle.className = "small text-danger";
+    } else {
+      elRestanteLabel.textContent = "Importe restante";
+      elRestante.className = "fw-bold font-monospace text-danger";
+      elRestanteDetalle.textContent = "Excedente: " + formatearDolares(-restanteCents);
+      elRestanteDetalle.className = "small text-danger";
+    }
+
+    let motivoBloqueo = "";
+    if (!filas.length) {
+      motivoBloqueo = "Debes mantener al menos una línea de pago.";
+    } else if (hayVacios) {
+      motivoBloqueo = "Hay líneas de pago vacías: ingresa un monto mayor a $0.00 o elimina la línea.";
+    } else if (hayInvalidos) {
+      motivoBloqueo = "Revisa los montos de pago: cada línea debe ser mayor a $0.00.";
+    } else if (restanteCents > 0) {
+      motivoBloqueo = "Importe insuficiente: faltan " + formatearDolares(restanteCents) + " para completar la factura.";
+    } else if (restanteCents < 0) {
+      motivoBloqueo = "Importe excedente: asignaste " + formatearDolares(-restanteCents) + " de más.";
+    } else if (motivoEfectivo) {
+      motivoBloqueo = motivoEfectivo;
+    }
+
+    const puedeEmitir = motivoBloqueo === "";
+    btnEmitir.disabled = !puedeEmitir;
+
+    const mensajeMostrar = avisoTemporal || motivoBloqueo;
+    if (mensajeMostrar) {
+      elAlerta.textContent = mensajeMostrar;
+      elAlerta.classList.remove("d-none");
+    } else {
+      elAlerta.textContent = "";
+      elAlerta.classList.add("d-none");
+    }
+
+    ultimoEstado = { puedeEmitir: puedeEmitir, motivo: motivoBloqueo };
+    return ultimoEstado;
+  }
+
+  function conectarFila(fila) {
+    fila.querySelector(".select-forma-pago").addEventListener("change", function () { recalcularPagos(false); });
+    fila.querySelector(".input-monto-pago").addEventListener("input", function () { recalcularPagos(false); });
+    const inpRec = fila.querySelector(".input-recibido-efectivo");
+    if (inpRec) inpRec.addEventListener("input", function () { recalcularPagos(false); });
+    fila.querySelector(".btn-quitar-pago").addEventListener("click", function () {
+      if (contenedor.querySelectorAll(".fila-pago").length > 1) {
+        fila.remove();
+        recalcularPagos(false);
+      }
+    });
+  }
+
+  btnAgregar.addEventListener("click", function () {
+    const primera = contenedor.querySelector(".fila-pago");
+    const clon = primera.cloneNode(true);
+    const sel = clon.querySelector(".select-forma-pago");
+    const usados = Array.from(contenedor.querySelectorAll(".select-forma-pago")).map(function (s) { return s.value; });
+    const siguiente = ["tarjeta", "transferencia", "efectivo"].find(function (f) { return usados.indexOf(f) === -1; });
+    if (siguiente) sel.value = siguiente;
+
+    let asignadoActualCents = 0;
+    contenedor.querySelectorAll(".input-monto-pago").forEach(function (inp) {
+      const m = parsearMonto(inp.value, false);
+      if (m.valido) asignadoActualCents += m.cents;
+    });
+    const restoCents = TOTAL_FACTURA_CENTS - asignadoActualCents;
+    clon.querySelector(".input-monto-pago").value = restoCents > 0 ? (restoCents / 100).toFixed(2) : "";
+
+    const inpRec = clon.querySelector(".input-recibido-efectivo");
+    if (inpRec) inpRec.value = "";
+    const txtCambio = clon.querySelector(".texto-cambio-efectivo");
+    if (txtCambio) {
+      txtCambio.textContent = "$0.00";
+      txtCambio.className = "fw-bold font-monospace texto-cambio-efectivo text-muted";
+    }
+
+    contenedor.appendChild(clon);
+    conectarFila(clon);
+    recalcularPagos(false);
+  });
+
+  btnResto.addEventListener("click", function () {
+    const filas = Array.from(contenedor.querySelectorAll(".fila-pago"));
+    if (!filas.length) return;
+
+    let filaObjetivo = filas.find(function (f) {
+      const inp = f.querySelector(".input-monto-pago");
+      return parsearMonto(inp ? inp.value : "", false).vacio;
+    });
+    if (!filaObjetivo) {
+      filaObjetivo = filas[filas.length - 1];
+    }
+
+    let sumaOtrasCents = 0;
+    filas.forEach(function (f) {
+      if (f === filaObjetivo) return;
+      const inp = f.querySelector(".input-monto-pago");
+      const m = parsearMonto(inp ? inp.value : "", false);
+      if (m.valido) sumaOtrasCents += m.cents;
+    });
+
+    const restoCents = TOTAL_FACTURA_CENTS - sumaOtrasCents;
+    const targetInp = filaObjetivo.querySelector(".input-monto-pago");
+    if (restoCents > 0) {
+      targetInp.value = (restoCents / 100).toFixed(2);
+      recalcularPagos(false);
+    } else {
+      targetInp.value = "";
+      avisoTemporal = "Las demás líneas ya cubren o superan el total de la factura; ajusta los montos o quita una línea.";
+      recalcularPagos(true);
+    }
+  });
+
+  if (formCobrar) {
+    formCobrar.addEventListener("submit", function (e) {
+      const estado = recalcularPagos(false);
+      if (!estado.puedeEmitir) {
+        e.preventDefault();
+        elAlerta.textContent = estado.motivo || "Revisa las líneas de pago antes de emitir la factura.";
+        elAlerta.classList.remove("d-none");
+      }
+    });
+  }
+
+  contenedor.querySelectorAll(".fila-pago").forEach(conectarFila);
+  recalcularPagos(false);
+
+  // Autocompletado de cliente para recuperar correo y marcar checkbox
+  const inpCli = document.getElementById("cobro-cliente-buscar");
+  const inpCorreo = document.getElementById("cobro-correo-destino");
+  const chkEnviar = document.getElementById("chk-enviar-comprobante");
+
+  if (inpCli && window.SGRAutocompletar) {
+    window.SGRAutocompletar.init({
+      input: inpCli,
+      tipo: "clientes",
+      onSelect: function (item) {
+        if (inpCorreo && item.correo) {
+          inpCorreo.value = item.correo;
+          if (chkEnviar && ENVIAR_CONFIG) {
+            chkEnviar.checked = true;
+          }
+        }
+      }
+    });
+  }
+  if (inpCorreo && chkEnviar) {
+    inpCorreo.addEventListener("input", function () {
+      if (ENVIAR_CONFIG && (inpCorreo.value || "").trim().length > 3) {
+        chkEnviar.checked = true;
+      }
+    });
+  }
+})();
+</script>
 {% endblock %}

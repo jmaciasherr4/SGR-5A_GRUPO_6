@@ -7,7 +7,25 @@
     <div>
         <div class="sgr-eyebrow">Caja y cobros</div>
         <h1 class="h3 fw-bold mb-1">Facturación</h1>
-        <p class="text-muted small mb-0">Pedidos entregados pendientes desde <code>cur_pedidos_sin_factura()</code> y emisión con <code>sp_generar_factura</code>.</p>
+        <p class="text-muted small mb-0">
+            Pedidos entregados pendientes desde <code>cur_pedidos_sin_factura()</code> y pagos mixtos con <code>sp_generar_factura</code>.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        {% if ver_facturas %}
+            <a href="{% url 'facturacion_lista' %}?tab={{ tab }}{% if not solo_cobrar %}&solo_cobrar=0{% endif %}"
+               class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-eye-slash"></i>
+                <span>Ocultar facturas emitidas</span>
+            </a>
+        {% else %}
+            <a href="{% url 'facturacion_lista' %}?tab={{ tab }}{% if not solo_cobrar %}&solo_cobrar=0{% endif %}&ver_facturas=1"
+               class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-receipt-cutoff"></i>
+                <span>Ver facturas emitidas</span>
+            </a>
+        {% endif %}
     </div>
 </div>
 
@@ -42,69 +60,209 @@
     </div>
 </div>
 
-<!-- Pedidos entregados sin factura -->
-<div class="sgr-card overflow-hidden mb-4">
-    <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-            <h2 class="h6 fw-bold mb-0">Pedidos entregados pendientes de factura</h2>
-            <div class="text-muted" style="font-size:11px;">IVA configurado: {{ iva_porcentaje }}%</div>
-        </div>
-        <span class="sgr-pill reservada">{{ pendientes_cobro|length }} pendiente(s)</span>
-    </div>
+<!-- Pestañas En mesa / Para llevar + Filtro Solo por cobrar -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <ul class="nav nav-pills gap-2">
+        <li class="nav-item">
+            <a href="{% url 'facturacion_lista' %}?tab=mesa{% if not solo_cobrar %}&solo_cobrar=0{% endif %}{% if ver_facturas %}&ver_facturas=1{% endif %}"
+               class="btn rounded-pill px-4 d-inline-flex align-items-center gap-2 {% if tab == 'mesa' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}">
+                <i class="bi bi-shop"></i>
+                <span>En mesa</span>
+                <span class="badge rounded-pill bg-dark bg-opacity-10 text-reset">{{ pendientes_mesa_count }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{% url 'facturacion_lista' %}?tab=llevar{% if not solo_cobrar %}&solo_cobrar=0{% endif %}{% if ver_facturas %}&ver_facturas=1{% endif %}"
+               class="btn rounded-pill px-4 d-inline-flex align-items-center gap-2 {% if tab == 'llevar' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}">
+                <i class="bi bi-bag"></i>
+                <span>Para llevar</span>
+                <span class="badge rounded-pill bg-dark bg-opacity-10 text-reset">{{ pendientes_llevar|length }}</span>
+            </a>
+        </li>
+    </ul>
 
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead style="background:var(--sgr-fondo);">
-                <tr class="text-muted text-uppercase" style="font-size:11px;">
-                    <th class="ps-4 py-3">Pedido</th>
-                    <th class="py-3">Tipo / Mesa</th>
-                    <th class="py-3">Horas sin facturar</th>
-                    <th class="py-3 text-end">Total</th>
-                    <th class="py-3 text-end">Acumulado</th>
-                    <th class="pe-4 py-3 text-end">Acción</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in pendientes_cobro %}
-                    <tr>
-                        <td class="ps-4 fw-bold">#{{ item.pedido_id }}</td>
-                        <td>
-                            {% if item.tipo == 'mesa' and item.mesa %}
-                                Mesa {{ item.mesa|stringformat:"02d" }}
-                            {% else %}
-                                Para llevar
-                            {% endif %}
-                        </td>
-                        <td class="small text-muted">{{ item.horas_sin_facturar }} h</td>
-                        <td class="text-end fw-bold font-monospace">${{ item.total|floatformat:2 }}</td>
-                        <td class="text-end text-muted font-monospace small">${{ item.acumulado_pendiente|floatformat:2 }}</td>
-                        <td class="pe-4 text-end">
-                            <a href="{% url 'facturacion_cobrar' item.pedido_id %}" class="btn btn-sgr-primario btn-sm px-3 d-inline-flex align-items-center gap-1">
-                                <i class="bi bi-cash-coin"></i>
-                                <span>Facturar</span>
-                            </a>
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
-                            <i class="bi bi-check2-all text-success fs-4 d-block mb-1"></i>
-                            No hay pedidos entregados pendientes de facturar.
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    {% if tab == 'mesa' %}
+        <div class="d-flex gap-2">
+            {% if solo_cobrar %}
+                <a href="{% url 'facturacion_lista' %}?tab=mesa&solo_cobrar=0{% if ver_facturas %}&ver_facturas=1{% endif %}"
+                   class="btn btn-sgr-primario rounded-pill px-3 small">
+                    <i class="bi bi-funnel-fill me-1"></i>Solo por cobrar (activo)
+                </a>
+            {% else %}
+                <a href="{% url 'facturacion_lista' %}?tab=mesa&solo_cobrar=1{% if ver_facturas %}&ver_facturas=1{% endif %}"
+                   class="btn btn-sgr-secundario rounded-pill px-3 small">
+                    <i class="bi bi-funnel me-1"></i>Mostrar solo por cobrar
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
 </div>
 
-<!-- Listado reciente de facturas emitidas (vw_facturacion_detallada) -->
-<div class="sgr-card overflow-hidden">
-    <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-            <h2 class="h6 fw-bold mb-0">Facturas emitidas recientes</h2>
-            <div class="text-muted" style="font-size:11px;">Fuente: vista <code>vw_facturacion_detallada</code> (hora de Guayaquil)</div>
+{% if tab == 'mesa' %}
+    <!-- Vista de mesas por cobrar (tarjetas + panel derecho de detalle) -->
+    <div class="row g-4 align-items-start mb-4">
+        <div class="col-12 col-xl-8">
+            <div class="row g-3">
+                {% for m in tarjetas_mesas %}
+                    <div class="col-12 col-sm-6 col-md-4">
+                        <a href="{% url 'facturacion_lista' %}?tab=mesa&mesa={{ m.numero }}{% if not solo_cobrar %}&solo_cobrar=0{% endif %}{% if ver_facturas %}&ver_facturas=1{% endif %}"
+                           class="sgr-mesa-card {% if m.tiene_cobro %}ocupada{% else %}libre opacity-50{% endif %} h-100 {% if mesa_seleccionada and mesa_seleccionada.numero == m.numero %}seleccionada{% endif %}">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <div class="text-uppercase text-muted fw-semibold" style="font-size:10px;letter-spacing:0.08em;">{{ m.zona }}</div>
+                                    <div class="fw-bold text-dark lh-1" style="font-size:26px;">Mesa {{ m.numero|stringformat:"02d" }}</div>
+                                </div>
+                                {% if m.tiene_cobro %}
+                                    <span class="sgr-pill ocupada" style="font-size:11px;">{{ m.cantidad_pendientes }} por cobrar</span>
+                                {% else %}
+                                    <span class="sgr-pill neutro" style="font-size:11px;">Sin cobro</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
+                                <span class="text-muted small">Pendiente</span>
+                                <span class="fw-bold font-monospace {% if m.tiene_cobro %}text-danger{% else %}text-muted{% endif %}">
+                                    ${{ m.total_pendiente|floatformat:2 }}
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                {% empty %}
+                    <div class="col-12">
+                        <div class="sgr-card p-5 text-center text-muted">
+                            <i class="bi bi-check2-all text-success fs-2 d-block mb-2"></i>
+                            No hay mesas con pedidos entregados pendientes de facturar.
+                            {% if solo_cobrar %}
+                                <div class="mt-2">
+                                    <a href="{% url 'facturacion_lista' %}?tab=mesa&solo_cobrar=0" class="small text-decoration-none">Ver todas las mesas</a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
         </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="sgr-card p-4">
+                {% if mesa_seleccionada %}
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <div class="sgr-eyebrow">Detalle de mesa</div>
+                            <h2 class="h5 fw-bold mb-0">Mesa {{ mesa_seleccionada.numero|stringformat:"02d" }}</h2>
+                            <div class="text-muted small">{{ mesa_seleccionada.zona }} · IVA {{ iva_porcentaje }}%</div>
+                        </div>
+                        <span class="sgr-pill {% if mesa_seleccionada.tiene_cobro %}ocupada{% else %}libre{% endif %}">
+                            ${{ mesa_seleccionada.total_pendiente|floatformat:2 }}
+                        </span>
+                    </div>
+
+                    {% if mesa_seleccionada.pedidos %}
+                        <div class="d-grid gap-2">
+                            {% for item in mesa_seleccionada.pedidos %}
+                                <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center gap-2" style="background:var(--sgr-fondo);">
+                                    <div>
+                                        <div class="fw-bold">Pedido #{{ item.pedido_id }}</div>
+                                        <div class="text-muted small">{{ item.horas_sin_facturar }} h sin facturar</div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-bold font-monospace">${{ item.total|floatformat:2 }}</span>
+                                        <a href="{% url 'facturacion_cobrar' item.pedido_id %}" class="btn btn-sgr-primario btn-sm px-3">Facturar</a>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0">Esta mesa no tiene pedidos entregados pendientes de facturar.</p>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted small mb-0">Selecciona una mesa para revisar sus pedidos entregados pendientes de cobro.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% else %}
+    <!-- Pestaña Para llevar -->
+    <div class="sgr-card overflow-hidden mb-4">
+        <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h2 class="h6 fw-bold mb-0">Pedidos para llevar pendientes de facturación</h2>
+                <div class="text-muted" style="font-size:11px;">IVA configurado: {{ iva_porcentaje }}%</div>
+            </div>
+            <span class="sgr-pill reservada">{{ pendientes_llevar|length }} pendiente(s)</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead style="background:var(--sgr-fondo);">
+                    <tr class="text-muted text-uppercase" style="font-size:11px;">
+                        <th class="ps-4 py-3">Pedido</th>
+                        <th class="py-3">Tipo</th>
+                        <th class="py-3">Horas sin facturar</th>
+                        <th class="py-3 text-end">Total</th>
+                        <th class="pe-4 py-3 text-end">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in pendientes_llevar %}
+                        <tr>
+                            <td class="ps-4 fw-bold">#{{ item.pedido_id }}</td>
+                            <td><span class="sgr-pill neutro"><i class="bi bi-bag me-1"></i>Para llevar</span></td>
+                            <td class="small text-muted">{{ item.horas_sin_facturar }} h</td>
+                            <td class="text-end fw-bold font-monospace">${{ item.total|floatformat:2 }}</td>
+                            <td class="pe-4 text-end">
+                                <a href="{% url 'facturacion_cobrar' item.pedido_id %}" class="btn btn-sgr-primario btn-sm px-3 d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-cash-coin"></i>
+                                    <span>Facturar</span>
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                <i class="bi bi-check2-all text-success fs-4 d-block mb-1"></i>
+                                No hay pedidos para llevar pendientes de facturar.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+
+{% if ver_facturas %}
+<!-- Listado de facturas emitidas cargado bajo demanda (vw_facturacion_detallada) -->
+<div class="sgr-card overflow-hidden">
+    <div class="p-4 border-bottom">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h6 fw-bold mb-0">Facturas emitidas</h2>
+                <div class="text-muted" style="font-size:11px;">Fuente: vista <code>vw_facturacion_detallada</code> (hora Guayaquil) · {{ total_facturas_filtradas }} resultado(s)</div>
+            </div>
+        </div>
+
+        <form action="{% url 'facturacion_lista' %}" method="GET" class="row g-2 align-items-end">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="hidden" name="solo_cobrar" value="{% if solo_cobrar %}1{% else %}0{% endif %}">
+            <input type="hidden" name="ver_facturas" value="1">
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold mb-1">Buscar</label>
+                <input type="search" name="fq" value="{{ fq }}" placeholder="# factura, pedido, cajero o pago…" class="form-control">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Desde</label>
+                <input type="date" name="fdesde" value="{{ fdesde }}" class="form-control">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Hasta</label>
+                <input type="date" name="fhasta" value="{{ fhasta }}" class="form-control">
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sgr-primario flex-grow-1">Filtrar</button>
+                <a href="{% url 'facturacion_lista' %}?tab={{ tab }}&ver_facturas=1" class="btn btn-sgr-secundario px-3" title="Limpiar"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
     </div>
 
     <div class="table-responsive">
@@ -116,13 +274,13 @@
                     <th class="py-3">Pedido</th>
                     <th class="py-3">Destino</th>
                     <th class="py-3">Cajero</th>
-                    <th class="py-3">Forma de pago</th>
+                    <th class="py-3">Pagos (detalle)</th>
                     <th class="py-3 text-end">Total</th>
-                    <th class="pe-4 py-3 text-end">Ver</th>
+                    <th class="pe-4 py-3 text-end">Comprobante</th>
                 </tr>
             </thead>
             <tbody>
-                {% for f in facturas_recientes %}
+                {% for f in facturas_page.object_list %}
                     <tr>
                         <td class="ps-4 fw-bold">#{{ f.factura }}</td>
                         <td class="small text-muted">{{ f.emitida_local|date:"d/m/Y H:i" }}</td>
@@ -131,7 +289,12 @@
                             {% if f.tipo == 'mesa' and f.mesa %}Mesa {{ f.mesa|stringformat:"02d" }}{% else %}Para llevar{% endif %}
                         </td>
                         <td class="small">{{ f.cajero }}</td>
-                        <td><span class="sgr-pill neutro text-capitalize">{{ f.forma_pago }}</span></td>
+                        <td>
+                            <span class="sgr-pill neutro text-capitalize">{{ f.forma_pago }}</span>
+                            {% if f.detalle_pagos %}
+                                <div class="text-muted" style="font-size:11px;">{{ f.detalle_pagos }}</div>
+                            {% endif %}
+                        </td>
                         <td class="text-end fw-bold font-monospace">${{ f.total|floatformat:2 }}</td>
                         <td class="pe-4 text-end">
                             <a href="{% url 'facturacion_detalle' f.factura %}" class="btn btn-sgr-secundario btn-sm px-3" title="Ver comprobante">
@@ -141,11 +304,28 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="8" class="text-center py-4 text-muted">No hay facturas emitidas.</td>
+                        <td colspan="8" class="text-center py-4 text-muted">No hay facturas emitidas con los filtros seleccionados.</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+
+    {% if facturas_page.paginator.num_pages > 1 %}
+        <div class="px-4 py-3 border-top d-flex justify-content-between align-items-center small text-muted">
+            <span>Página {{ facturas_page.number }} de {{ facturas_page.paginator.num_pages }}</span>
+            <nav aria-label="Paginación de facturas" class="d-flex gap-1">
+                {% if facturas_page.has_previous %}
+                    <a href="?tab={{ tab }}&ver_facturas=1&fpage={{ facturas_page.previous_page_number }}{% if fq %}&fq={{ fq|urlencode }}{% endif %}{% if fdesde %}&fdesde={{ fdesde }}{% endif %}{% if fhasta %}&fhasta={{ fhasta }}{% endif %}"
+                       class="btn btn-sgr-secundario btn-sm px-3">Anterior</a>
+                {% endif %}
+                {% if facturas_page.has_next %}
+                    <a href="?tab={{ tab }}&ver_facturas=1&fpage={{ facturas_page.next_page_number }}{% if fq %}&fq={{ fq|urlencode }}{% endif %}{% if fdesde %}&fdesde={{ fdesde }}{% endif %}{% if fhasta %}&fhasta={{ fhasta }}{% endif %}"
+                       class="btn btn-sgr-secundario btn-sm px-3">Siguiente</a>
+                {% endif %}
+            </nav>
+        </div>
+    {% endif %}
 </div>
+{% endif %}
 {% endblock %}
