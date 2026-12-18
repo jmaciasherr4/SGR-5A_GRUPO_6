@@ -54,6 +54,15 @@ def _obtener_minutos_alerta() -> int:
         return 20
 
 
+def _obtener_refresco_cocina() -> int:
+    config = obtener_config()
+    try:
+        val = int(config.get('refresco_cocina_segundos', 15))
+        return val if val >= 3 else 15
+    except (ValueError, TypeError):
+        return 15
+
+
 def _construir_datos_cocina(rol_actual: str) -> dict:
     """
     Obtiene los pedidos para el tablero de cocina usando vw_pedidos_cocina
@@ -119,6 +128,7 @@ def _construir_datos_cocina(rol_actual: str) -> dict:
         'en_preparacion': en_preparacion,
         'listos': listos,
         'minutos_alerta': minutos_alerta,
+        'refresco_cocina_segundos': _obtener_refresco_cocina(),
         'puede_cocinar': rol_actual in ('administrador', 'cocinero'),
         'puede_entregar': rol_actual in ('administrador', 'mesero'),
         'timestamp': timezone.localtime(ahora).strftime('%H:%M:%S'),
@@ -131,7 +141,9 @@ def _construir_datos_cocina(rol_actual: str) -> dict:
 
 @roles_permitidos('administrador', 'mesero')
 def index(request: HttpRequest) -> HttpResponse:
-    """Listado de pedidos con filtros por estado, tipo, búsqueda y resumen del día."""
+    """Listado de pedidos con pestañas En mesa / Para llevar, filtros por estado, búsqueda y paginación."""
+    from django.core.paginator import Paginator
+
     estado_filtro = (request.GET.get('estado') or '').strip().lower()
     if estado_filtro not in _ESTADOS_PEDIDO:
         estado_filtro = ''
@@ -158,13 +170,17 @@ def index(request: HttpRequest) -> HttpResponse:
                 | Q(usuario__username__icontains=busqueda)
             )
 
-    pedidos = list(qs[:100])
+    paginador = Paginator(qs, 25)
+    page_obj = paginador.get_page(request.GET.get('page'))
+    pedidos = list(page_obj.object_list)
 
     # Métricas resumen
     resumen = {
         'pendientes': Pedido.objects.filter(estado='pendiente').count(),
         'en_preparacion': Pedido.objects.filter(estado='en_preparacion').count(),
         'listos': Pedido.objects.filter(estado='listo').count(),
+        'en_mesa_abiertos': Pedido.objects.filter(tipo='mesa', estado__in=('pendiente', 'en_preparacion', 'listo')).count(),
+        'para_llevar_abiertos': Pedido.objects.filter(tipo='llevar', estado__in=('pendiente', 'en_preparacion', 'listo')).count(),
         'vendido_hoy': Decimal('0.00'),
     }
     try:
@@ -179,6 +195,7 @@ def index(request: HttpRequest) -> HttpResponse:
         'pedidos/index.html',
         {
             'pedidos': pedidos,
+            'page_obj': page_obj,
             'resumen': resumen,
             'estado_filtro': estado_filtro,
             'tipo_filtro': tipo_filtro,
@@ -257,6 +274,10 @@ def nuevo(request: HttpRequest) -> HttpResponse:
             except DatabaseError as exc:
                 messages.error(request, extraer_mensaje_bd(exc))
 
+    tipo_inicial = (request.GET.get('tipo') or 'mesa').strip().lower()
+    if tipo_inicial not in ('mesa', 'llevar'):
+        tipo_inicial = 'mesa'
+
     return render(
         request,
         'pedidos/nuevo.html',
@@ -264,6 +285,7 @@ def nuevo(request: HttpRequest) -> HttpResponse:
             'categorias': categorias,
             'platos': platos,
             'mesas_disponibles': mesas_disponibles,
+            'tipo_inicial': tipo_inicial,
         },
     )
 
