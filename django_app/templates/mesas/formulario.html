@@ -38,15 +38,15 @@
                     <div class="text-danger small mt-1">{{ form.capacidad.errors.0 }}</div>
                 {% endif %}
             </div>
-            <div class="col-12 col-md-6">
+            <div class="col-12 col-md-6 position-relative">
                 <label for="{{ form.zona.id_for_label }}" class="form-label fw-semibold small">
                     Zona <span class="text-danger">*</span>
                 </label>
                 {{ form.zona }}
                 <datalist id="zonas-sugeridas">
-                    <option value="Salón Principal">
-                    <option value="Terraza">
-                    <option value="Salón Privado">
+                    {% for z in zonas_sugeridas %}
+                        <option value="{{ z }}">
+                    {% endfor %}
                 </datalist>
                 {% if form.zona.errors %}
                     <div class="text-danger small mt-1">{{ form.zona.errors.0 }}</div>

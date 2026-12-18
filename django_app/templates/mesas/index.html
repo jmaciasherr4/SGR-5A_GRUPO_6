@@ -9,12 +9,18 @@
         <h1 class="h3 fw-bold mb-1">Mesas</h1>
         <p class="text-muted small mb-0">Estado en tiempo real desde <code>vw_estado_mesas</code>.</p>
     </div>
-    {% if es_admin %}
-        <a href="{% url 'mesas_crear' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
-            <i class="bi bi-plus-lg"></i>
-            <span>Nueva mesa</span>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'mesas_zonas' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-geo-alt"></i>
+            <span>Zonas</span>
         </a>
-    {% endif %}
+        {% if es_admin %}
+            <a href="{% url 'mesas_crear' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg"></i>
+                <span>Nueva mesa</span>
+            </a>
+        {% endif %}
+    </div>
 </div>
 
 <!-- Filtros de estado (06_mesas.png) -->
@@ -168,13 +174,13 @@
                             </div>
                         </div>
 
-                        <div class="mb-3">
+                        <div class="mb-3 position-relative">
                             <label class="form-label fw-semibold small">Zona <span class="text-danger">*</span></label>
                             {{ form_edicion.zona }}
                             <datalist id="zonas-sugeridas">
-                                <option value="Salón Principal">
-                                <option value="Terraza">
-                                <option value="Salón Privado">
+                                {% for z in zonas_sugeridas %}
+                                    <option value="{{ z }}">
+                                {% endfor %}
                             </datalist>
                         </div>
 

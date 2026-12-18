@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Zonas de mesas - {{ config.nombre_restaurante }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <div class="sgr-eyebrow">Gestión del salón</div>
+        <h1 class="h3 fw-bold mb-1">Zonas de mesas</h1>
+        <p class="text-muted small mb-0">
+            Administra las zonas de <code>mesa.zona</code>: crea nuevas áreas, consulta sus mesas asociadas, renombra en bloque o reasigna antes de eliminar.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'mesas_lista' %}" class="btn btn-sgr-secundario px-4 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-arrow-left"></i>
+            <span>Volver al mapa</span>
+        </a>
+        {% if es_admin %}
+            <a href="{% url 'mesas_crear' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg"></i>
+                <span>Nueva mesa</span>
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tarjetas resumen -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon lila"><i class="bi bi-geo-alt"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Total de zonas</div>
+                <div class="fs-4 fw-bold">{{ resumen.total_zonas }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon verde"><i class="bi bi-grid-3x3-gap"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Con mesas asignadas</div>
+                <div class="fs-4 fw-bold">{{ resumen.con_mesas }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="sgr-stat-card">
+            <div class="sgr-stat-icon amarillo"><i class="bi bi-inbox"></i></div>
+            <div>
+                <div class="text-muted" style="font-size:12px;">Zonas vacías</div>
+                <div class="fs-4 fw-bold">{{ resumen.vacias }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barra de búsqueda y alta de nueva zona -->
+<div class="row g-3 mb-4 align-items-stretch">
+    <div class="col-12 {% if es_admin %}col-lg-6{% endif %}">
+        <div class="sgr-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-2">Buscar zona o mesa</h2>
+            <form action="{% url 'mesas_zonas' %}" method="GET" class="d-flex flex-wrap gap-2">
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       class="form-control flex-grow-1"
+                       placeholder="Nombre de zona o número de mesa…"
+                       aria-label="Buscar zona o mesa">
+                <button type="submit" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-search"></i>
+                    <span>Buscar</span>
+                </button>
+                {% if q %}
+                    <a href="{% url 'mesas_zonas' %}" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center">
+                        Limpiar
+                    </a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    {% if es_admin %}
+        <div class="col-12 col-lg-6">
+            <div class="sgr-card p-4 h-100">
+                <h2 class="h6 fw-bold mb-2">Crear nueva zona</h2>
+                <form action="{% url 'mesas_zonas_crear' %}" method="POST" class="d-flex flex-wrap gap-2">
+                    {% csrf_token %}
+                    <div class="flex-grow-1">
+                        {{ form_crear.nombre }}
+                    </div>
+                    <button type="submit" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-plus-circle"></i>
+                        <span>Crear zona</span>
+                    </button>
+                </form>
+                <div class="text-muted mt-2" style="font-size:11px;">
+                    Permite tildes y espacios (máx. 50 caracteres). Evita duplicados sin distinguir mayúsculas.
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Listado de zonas -->
+<div class="row g-3">
+    {% for z in zonas %}
+        <div class="col-12 col-lg-6">
+            <div class="sgr-card p-4 h-100 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="sgr-stat-icon lila" style="width:44px;height:44px;">
+                                <i class="bi {% if 'Terraza' in z.zona %}bi-sun{% else %}bi-geo-alt{% endif %}"></i>
+                            </span>
+                            <div>
+                                <h2 class="h6 fw-bold mb-0">{{ z.zona }}</h2>
+                                <div class="text-muted small">{{ z.total_mesas }} mesa(s) · {{ z.capacidad_total }} personas en total</div>
+                            </div>
+                        </div>
+                        <span class="sgr-pill {% if z.total_mesas > 0 %}libre{% else %}neutro{% endif %}">
+                            {% if z.total_mesas > 0 %}Activa{% else %}Vacía{% endif %}
+                        </span>
+                    </div>
+
+                    <!-- Mesas asociadas a esta zona -->
+                    <div class="p-3 rounded-4 border" style="background:var(--sgr-fondo);">
+                        <div class="small fw-semibold text-muted mb-2">Mesas asociadas</div>
+                        {% if z.mesas %}
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for m in z.mesas %}
+                                    <a href="{% url 'mesas_lista' %}?mesa={{ m.id }}"
+                                       class="sgr-pill {{ m.estado }} text-decoration-none"
+                                       title="Ver Mesa #{{ m.numero }} en el mapa">
+                                        Mesa {{ m.numero|stringformat:"02d" }} · {{ m.capacidad }} p. ({{ m.estado }})
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="small text-muted">No tiene mesas asociadas actualmente.</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if es_admin %}
+                    <div class="border-top pt-3 d-grid gap-3">
+                        <!-- Editar / Renombrar zona -->
+                        <form action="{% url 'mesas_zonas_renombrar' %}" method="POST" class="d-flex flex-wrap gap-2 align-items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="zona_actual" value="{{ z.zona }}">
+                            <input type="text"
+                                   name="zona_nueva"
+                                   value="{{ z.zona }}"
+                                   maxlength="50"
+                                   class="form-control flex-grow-1"
+                                   placeholder="Nuevo nombre de zona…"
+                                   aria-label="Nuevo nombre para {{ z.zona }}"
+                                   required>
+                            <button type="submit" class="btn btn-sgr-primario px-3 d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Guardar nombre</span>
+                            </button>
+                        </form>
+
+                        <!-- Eliminar / Reasignar y eliminar -->
+                        <form action="{% url 'mesas_zonas_eliminar' %}"
+                              method="POST"
+                              class="d-flex flex-wrap gap-2 align-items-center"
+                              onsubmit="return confirmarEliminacionZona(this, '{{ z.zona|escapejs }}', {{ z.total_mesas }});">
+                            {% csrf_token %}
+                            <input type="hidden" name="zona_eliminar" value="{{ z.zona }}">
+                            {% if z.total_mesas > 0 %}
+                                <select name="zona_destino"
+                                        class="form-select flex-grow-1"
+                                        aria-label="Zona destino para reasignar mesas de {{ z.zona }}">
+                                    <option value="">— Selecciona zona destino para reasignar —</option>
+                                    {% for dest in z.destinos_disponibles %}
+                                        <option value="{{ dest }}">Reasignar {{ z.total_mesas }} mesa(s) a: {{ dest }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-sgr-danger-soft px-3 d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-arrow-left-right"></i>
+                                    <span>Reasignar y eliminar</span>
+                                </button>
+                                {% if not z.destinos_disponibles %}
+                                    <div class="w-100 small text-muted">
+                                        Para eliminar esta zona primero crea otra zona destino adonde mover sus mesas.
+                                    </div>
+                                {% endif %}
+                            {% else %}
+                                <button type="submit" class="btn btn-sgr-danger-soft px-3 d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-trash"></i>
+                                    <span>Eliminar zona</span>
+                                </button>
+                            {% endif %}
+                        </form>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="sgr-card p-5 text-center text-muted">
+                {% if q %}
+                    No se encontraron zonas ni mesas que coincidan con "{{ q }}".
+                {% else %}
+                    No hay zonas registradas todavía.
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function confirmarEliminacionZona(formEl, nombreZona, totalMesas) {
+  if (totalMesas === 0) {
+    return window.confirm('¿Eliminar la zona vacía "' + nombreZona + '"?');
+  }
+  var sel = formEl.querySelector('select[name="zona_destino"]');
+  if (!sel || !sel.value) {
+    return true; // Permite que el servidor muestre la explicación si no se eligió destino
+  }
+  return window.confirm(
+    '¿Reasignar las ' + totalMesas + ' mesa(s) de "' + nombreZona + '" a "' + sel.value + '" y eliminar la zona?'
+  );
+}
+</script>
+{% endblock %}
