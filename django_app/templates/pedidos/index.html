@@ -20,12 +20,38 @@
             </div>
             <button type="submit" class="btn btn-sgr-secundario px-3">Buscar</button>
         </form>
-        <a href="{% url 'pedidos_nuevo' %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
+        <a href="{% url 'pedidos_nuevo' %}{% if tipo_filtro == 'llevar' %}?tipo=llevar{% endif %}" class="btn btn-sgr-primario px-4 d-inline-flex align-items-center gap-2">
             <i class="bi bi-plus-lg"></i>
             <span>Nuevo pedido</span>
         </a>
     </div>
 </div>
+
+<!-- Pestañas En mesa / Para llevar (B) -->
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a href="{% url 'pedidos_lista' %}{% if estado_filtro %}?estado={{ estado_filtro }}{% endif %}"
+           class="btn rounded-pill px-4 {% if not tipo_filtro %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}">
+            Todos
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="{% url 'pedidos_lista' %}?tipo=mesa{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}"
+           class="btn rounded-pill px-4 d-inline-flex align-items-center gap-2 {% if tipo_filtro == 'mesa' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}">
+            <i class="bi bi-shop"></i>
+            <span>En mesa</span>
+            <span class="badge rounded-pill bg-dark bg-opacity-10 text-reset">{{ resumen.en_mesa_abiertos }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="{% url 'pedidos_lista' %}?tipo=llevar{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}"
+           class="btn rounded-pill px-4 d-inline-flex align-items-center gap-2 {% if tipo_filtro == 'llevar' %}btn-sgr-primario{% else %}btn-sgr-secundario{% endif %}">
+            <i class="bi bi-bag"></i>
+            <span>Para llevar</span>
+            <span class="badge rounded-pill bg-dark bg-opacity-10 text-reset">{{ resumen.para_llevar_abiertos }}</span>
+        </a>
+    </li>
+</ul>
 
 <!-- 4 tarjetas resumen (09_pedidos.png) -->
 <div class="row g-3 mb-4">
@@ -170,9 +196,19 @@
             </tbody>
         </table>
     </div>
-    <div class="px-4 py-3 border-top small text-muted">
-        <i class="bi bi-info-circle me-1"></i>
-        Modificar o cancelar un pedido solo está permitido mientras se encuentre en estado <strong>pendiente</strong>.
+    <div class="px-4 py-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
+        <span><i class="bi bi-info-circle me-1"></i>Modificar o cancelar un pedido solo está permitido mientras esté en estado <strong>pendiente</strong>.</span>
+        {% if page_obj.paginator.num_pages > 1 %}
+            <nav aria-label="Paginación de pedidos" class="d-flex gap-1">
+                {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}{% if tipo_filtro %}&tipo={{ tipo_filtro }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}" class="btn btn-sgr-secundario btn-sm px-3">Anterior</a>
+                {% endif %}
+                <span class="px-2 align-self-center">Pág. {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}{% if tipo_filtro %}&tipo={{ tipo_filtro }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}" class="btn btn-sgr-secundario btn-sm px-3">Siguiente</a>
+                {% endif %}
+            </nav>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

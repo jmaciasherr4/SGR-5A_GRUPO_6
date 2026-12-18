@@ -8,7 +8,7 @@
         <div class="sgr-eyebrow">Operación en vivo</div>
         <h1 class="h3 fw-bold mb-1">Pantalla de Cocina</h1>
         <p class="text-muted small mb-0">
-            Se actualiza automáticamente cada 3 segundos desde <code>vw_pedidos_cocina</code> (alerta demora: &gt; {{ minutos_alerta }} min).
+            Se actualiza automáticamente cada {{ refresco_cocina_segundos|default:15 }} segundos desde <code>vw_pedidos_cocina</code> cuando la pestaña está visible (alerta demora: &gt; {{ minutos_alerta }} min).
         </p>
     </div>
 
@@ -17,6 +17,10 @@
             <i class="bi bi-circle-fill" style="font-size:8px;"></i>
             Sincronizado · <span id="sync-hora">{{ timestamp }}</span>
         </span>
+        <button type="button" id="btn-actualizar-cocina" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
+            <i class="bi bi-arrow-clockwise"></i>
+            <span>Actualizar</span>
+        </button>
         <button type="button" id="btn-pausar-sync" class="btn btn-sgr-secundario px-3 d-inline-flex align-items-center gap-2">
             <i class="bi bi-pause-fill"></i>
             <span>Pausar</span>
@@ -246,14 +250,19 @@
     return "No se pudo actualizar el estado del pedido (HTTP " + res.status + ").";
   }
 
+  const INTERVALO_COCINA_SEG = {{ refresco_cocina_segundos|default:15 }};
+  let refrescando = false;
+
   function refrescar() {
-    if (actualizandoEstado) return;
+    if (actualizandoEstado || refrescando) return;
+    refrescando = true;
     fetch("{% url 'cocina_json' %}", {
       credentials: "same-origin",
       headers: { "X-Requested-With": "XMLHttpRequest" }
     })
       .then(interpretarRespuestaJson)
       .then(function (res) {
+        refrescando = false;
         if (actualizandoEstado) return;
         const data = res.data;
         if (res.ok && data && data.ok) {
@@ -268,6 +277,7 @@
         }
       })
       .catch(function () {
+        refrescando = false;
         document.getElementById("badge-sync").className = "sgr-pill ocupada";
       });
   }
@@ -328,10 +338,19 @@
       : '<i class="bi bi-pause-fill"></i><span>Pausar</span>';
   });
 
+  const btnAct = document.getElementById("btn-actualizar-cocina");
+  if (btnAct) {
+    btnAct.addEventListener("click", function () {
+      refrescar();
+    });
+  }
+
   renderTablero(INICIAL.datos);
   setInterval(function () {
-    if (!pausado && !actualizandoEstado) refrescar();
-  }, 3000);
+    if (!pausado && !actualizandoEstado && document.visibilityState === "visible") {
+      refrescar();
+    }
+  }, Math.max(3, INTERVALO_COCINA_SEG) * 1000);
 })();
 </script>
 {% endblock %}
