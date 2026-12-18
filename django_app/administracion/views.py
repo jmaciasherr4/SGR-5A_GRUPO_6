@@ -110,6 +110,21 @@ def _validar_numero_parametro(clave: str, texto: str) -> tuple[bool, str, str]:
             return False, limpio, 'Debe ser un número entero entre 1 y 365.'
         return True, str(int(val)), ''
 
+    if clave == 'minutos_tolerancia_reserva':
+        if val != val.to_integral_value() or val < 0 or val > Decimal('180'):
+            return False, limpio, 'Debe ser un entero entre 0 y 180 minutos.'
+        return True, str(int(val)), ''
+
+    if clave == 'refresco_cocina_segundos':
+        if val != val.to_integral_value() or val < Decimal('3') or val > Decimal('300'):
+            return False, limpio, 'Debe ser un entero entre 3 y 300 segundos.'
+        return True, str(int(val)), ''
+
+    if clave == 'refresco_panel_segundos':
+        if val != val.to_integral_value() or val < Decimal('5') or val > Decimal('600'):
+            return False, limpio, 'Debe ser un entero entre 5 y 600 segundos.'
+        return True, str(int(val)), ''
+
     if val < 0:
         return False, limpio, 'El número no puede ser negativo.'
     return True, limpio, ''
@@ -126,7 +141,11 @@ def configuracion_sistema(request: HttpRequest) -> HttpResponse:
         tab = 'general'
 
     if request.method == 'POST' and tab in _GRUPOS_VALIDOS:
-        filas_grupo = list(Configuracion.objects.filter(grupo=tab).order_by('orden', 'clave'))
+        filas_grupo = list(
+            Configuracion.objects.filter(grupo=tab)
+            .exclude(clave='zonas_mesas_catalogo')
+            .order_by('orden', 'clave')
+        )
         errores: list[str] = []
         actualizaciones: list[tuple[Configuracion, str, str | None]] = []
 
@@ -148,12 +167,16 @@ def configuracion_sistema(request: HttpRequest) -> HttpResponse:
                 elif quitar and fila.valor:
                     actualizaciones.append((fila, '', fila.valor))
             elif tipo == 'color':
+                if campo not in request.POST:
+                    continue
                 val = (request.POST.get(campo) or '').strip()
                 if not COLOR_HEX_RE.match(val):
                     errores.append(f'{fila.etiqueta}: debe tener formato hexadecimal #RRGGBB (ej. #5E4B8E).')
                 else:
                     actualizaciones.append((fila, val, None))
             elif tipo == 'numero':
+                if campo not in request.POST:
+                    continue
                 val_raw = request.POST.get(campo) or ''
                 ok_num, val_norm, msg_num = _validar_numero_parametro(fila.clave, val_raw)
                 if not ok_num:
@@ -161,9 +184,13 @@ def configuracion_sistema(request: HttpRequest) -> HttpResponse:
                 else:
                     actualizaciones.append((fila, val_norm, None))
             elif tipo == 'booleano':
-                val = 'true' if request.POST.get(campo) == 'on' else 'false'
+                if f'presente_{fila.clave}' not in request.POST and campo not in request.POST:
+                    continue
+                val = 'true' if request.POST.get(campo) in ('on', 'true', '1') else 'false'
                 actualizaciones.append((fila, val, None))
             else:
+                if campo not in request.POST:
+                    continue
                 # texto / texto_largo (autoescape protege contra HTML al renderizar)
                 val = (request.POST.get(campo) or '').strip()
                 if fila.clave in ('nombre_restaurante', 'landing_titulo', 'landing_boton') and not val:
@@ -199,7 +226,11 @@ def configuracion_sistema(request: HttpRequest) -> HttpResponse:
 
     campos_grupo = []
     if tab in _GRUPOS_VALIDOS:
-        filas = Configuracion.objects.filter(grupo=tab).order_by('orden', 'clave')
+        filas = (
+            Configuracion.objects.filter(grupo=tab)
+            .exclude(clave='zonas_mesas_catalogo')
+            .order_by('orden', 'clave')
+        )
         for f in filas:
             media_url = ''
             if f.tipo == 'imagen' and f.valor:
@@ -407,17 +438,25 @@ def catalogos(request: HttpRequest) -> HttpResponse:
 @require_POST
 @roles_permitidos('administrador')
 def ingrediente_crear(request: HttpRequest) -> HttpResponse:
+    from decimal import Decimal
+    from nucleo.db import SP_REPONER_INGREDIENTE, llamar_procedimiento
+
     form = IngredienteForm(request.POST)
     if form.is_valid():
         d = form.cleaned_data
         try:
             with transaction.atomic():
-                Ingrediente.objects.create(
+                ing = Ingrediente.objects.create(
                     nombre=d['nombre'],
                     unidad=d['unidad'],
-                    stock_actual=d['stock_actual'],
+                    stock_actual=Decimal('0.00'),
                     stock_minimo=d['stock_minimo'],
                 )
+                if d['stock_actual'] > Decimal('0.00'):
+                    llamar_procedimiento(
+                        SP_REPONER_INGREDIENTE,
+                        [ing.id, d['stock_actual'], request.usuario['id']],
+                    )
             messages.success(request, f"Ingrediente «{d['nombre']}» registrado.")
         except DatabaseError as exc:
             messages.error(request, extraer_mensaje_bd(exc))
