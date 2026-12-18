@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Panel Principal - {{ config.nombre_restaurante }}{% endblock %}
+{% block title %}Panel Operativo - {{ config.nombre_restaurante }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div>
-        <div class="sgr-eyebrow">Resumen de cuenta y operación</div>
+        <div class="sgr-eyebrow">Centro operativo en tiempo real</div>
         <h1 class="h3 fw-bold mb-1">Panel principal</h1>
         <p class="text-muted small mb-0">
             Bienvenido(a), <strong>{{ request.usuario.nombre_completo }}</strong> · Rol activo:
@@ -14,78 +14,91 @@
             </span>
         </p>
     </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span id="panel-badge-sync" class="sgr-pill libre d-inline-flex align-items-center gap-1" style="font-size:12px;">
+            <i class="bi bi-broadcast"></i>
+            <span>Sincronizado · <span id="panel-sync-hora">{{ timestamp }}</span></span>
+        </span>
+        <button type="button" id="btn-actualizar-panel" class="btn btn-sgr-secundario btn-sm px-3 d-inline-flex align-items-center gap-1">
+            <i class="bi bi-arrow-clockwise"></i>
+            <span>Actualizar</span>
+        </button>
+    </div>
 </div>
 
-<!-- 4 Indicadores principales alimentados desde PostgreSQL -->
+<!-- Indicadores principales según rol -->
 <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="sgr-stat-card">
-            <div class="sgr-stat-icon amarillo">
-                <i class="bi bi-fire"></i>
-            </div>
-            <div>
-                <div class="text-muted" style="font-size:12px;">Pedidos activos</div>
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fs-4 fw-bold">{{ indicadores.pedidos_activos }}</span>
-                    <span class="text-muted" style="font-size:11px;">En cocina</span>
+    {% if es_cocinero or es_mesero %}
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="sgr-stat-card">
+                <div class="sgr-stat-icon amarillo"><i class="bi bi-fire"></i></div>
+                <div>
+                    <div class="text-muted" style="font-size:12px;">Pedidos activos</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span id="kpi-pedidos-activos" class="fs-4 fw-bold">{{ indicadores.pedidos_activos }}</span>
+                        <span class="text-muted" style="font-size:11px;">En cocina</span>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    {% endif %}
 
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="sgr-stat-card">
-            <div class="sgr-stat-icon verde">
-                <i class="bi bi-cash-coin"></i>
-            </div>
-            <div>
-                <div class="text-muted" style="font-size:12px;">Ventas de hoy</div>
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fs-4 fw-bold">${{ indicadores.ventas_hoy|floatformat:2 }}</span>
-                    <span class="text-muted" style="font-size:11px;">USD</span>
+    {% if es_cajero %}
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="sgr-stat-card">
+                <div class="sgr-stat-icon verde"><i class="bi bi-cash-coin"></i></div>
+                <div>
+                    <div class="text-muted" style="font-size:12px;">Ventas de hoy</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span id="kpi-ventas-hoy" class="fs-4 fw-bold">${{ indicadores.ventas_hoy|floatformat:2 }}</span>
+                        <span class="text-muted" style="font-size:11px;">USD</span>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    {% endif %}
 
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="sgr-stat-card">
-            <div class="sgr-stat-icon azul">
-                <i class="bi bi-grid"></i>
-            </div>
-            <div>
-                <div class="text-muted" style="font-size:12px;">Mesas libres / ocupadas</div>
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fs-4 fw-bold">{{ indicadores.mesas_libres }} / {{ indicadores.mesas_ocupadas }}</span>
-                    <span class="text-muted" style="font-size:11px;">de {{ indicadores.mesas_total }}</span>
+    {% if es_mesero %}
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="sgr-stat-card">
+                <div class="sgr-stat-icon azul"><i class="bi bi-grid"></i></div>
+                <div>
+                    <div class="text-muted" style="font-size:12px;">Mesas libres / ocupadas</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span id="kpi-mesas" class="fs-4 fw-bold">{{ indicadores.mesas_libres }} / {{ indicadores.mesas_ocupadas }}</span>
+                        <span class="text-muted" style="font-size:11px;">de {{ indicadores.mesas_total }}</span>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    {% endif %}
 
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="sgr-stat-card">
-            <div class="sgr-stat-icon {% if indicadores.ingredientes_riesgo > 0 %}rojo{% else %}teal{% endif %}">
-                <i class="bi bi-exclamation-triangle"></i>
-            </div>
-            <div>
-                <div class="text-muted" style="font-size:12px;">Ingredientes en riesgo</div>
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fs-4 fw-bold">{{ indicadores.ingredientes_riesgo }}</span>
-                    <span class="text-muted" style="font-size:11px;">Stock crítico/bajo</span>
+    {% if es_admin %}
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="sgr-stat-card">
+                <div id="kpi-stock-icono" class="sgr-stat-icon {% if indicadores.ingredientes_riesgo > 0 %}rojo{% else %}teal{% endif %}">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+                <div>
+                    <div class="text-muted" style="font-size:12px;">Ingredientes en riesgo</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span id="kpi-stock-riesgo" class="fs-4 fw-bold">{{ indicadores.ingredientes_riesgo }}</span>
+                        <span class="text-muted" style="font-size:11px;">Stock crítico/bajo</span>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    {% endif %}
 </div>
 
-<!-- Distribución inspirada en 14_panel_caja.png: perfil conectado + módulos permitidos -->
 <div class="row g-4 align-items-start">
+    <!-- Columna izquierda: perfil compacto -->
     <div class="col-12 col-lg-4 d-grid gap-4">
         <section class="sgr-hero-metric">
             <div class="position-relative" style="z-index:1;">
                 <div class="text-uppercase fw-semibold mb-3" style="font-size:10px;letter-spacing:0.13em;opacity:0.78;">
-                    Perfil conectado
+                    Sesión activa
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
@@ -107,9 +120,8 @@
         </section>
 
         <section class="sgr-card p-4">
-            <h2 class="h6 fw-bold mb-1">Datos de sesión activa</h2>
-            <p class="text-muted small mb-3">Información de acceso actual</p>
-
+            <h2 class="h6 fw-bold mb-1">Información de acceso</h2>
+            <p class="text-muted small mb-3">Control horario y parámetros operativos</p>
             <div class="d-grid gap-2">
                 <div class="rounded-4 border p-3 d-flex align-items-center gap-3" style="background:var(--sgr-fondo);">
                     <span class="sgr-stat-icon lila" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-person-vcard"></i></span>
@@ -119,52 +131,386 @@
                     </div>
                 </div>
                 <div class="rounded-4 border p-3 d-flex align-items-center gap-3" style="background:var(--sgr-fondo);">
-                    <span class="sgr-stat-icon verde" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-shield-check"></i></span>
-                    <div>
-                        <div class="text-muted" style="font-size:11px;">Estado de cuenta</div>
-                        <div class="fw-semibold small text-success">Activo</div>
-                    </div>
-                </div>
-                <div class="rounded-4 border p-3 d-flex align-items-center gap-3" style="background:var(--sgr-fondo);">
                     <span class="sgr-stat-icon teal" style="width:40px;height:40px;font-size:17px;"><i class="bi bi-clock"></i></span>
                     <div>
-                        <div class="text-muted" style="font-size:11px;">Zona horaria operativa</div>
-                        <div class="fw-semibold small">America/Guayaquil (USD)</div>
+                        <div class="text-muted" style="font-size:11px;">Actualización automática</div>
+                        <div class="fw-semibold small">Cada {{ refresco_panel_segundos }} s (solo pestaña visible)</div>
                     </div>
                 </div>
             </div>
         </section>
     </div>
 
-    <div class="col-12 col-lg-8">
-        <div class="sgr-card p-4">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <div>
-                    <h2 class="h5 fw-bold mb-1">Módulos disponibles para {{ request.usuario.rol_etiqueta }}</h2>
-                    <p class="text-muted small mb-0">Solo se muestran las secciones autorizadas para tu perfil.</p>
+    <!-- Columna derecha: Widgets operativos según rol (A) -->
+    <div id="panel-widgets-operativos" class="col-12 col-lg-8 d-grid gap-4">
+        {% if es_cocinero or es_mesero %}
+            <!-- Pedidos urgentes / demorados (cur_pedidos_demorados) -->
+            <section class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Pedidos urgentes y en curso</h2>
+                        <div class="text-muted" style="font-size:11px;">Fuente: <code>cur_pedidos_demorados({{ minutos_alerta }})</code> y <code>vw_pedidos_cocina</code></div>
+                    </div>
+                    <a href="{% if es_cocinero %}{% url 'cocina_tablero' %}{% else %}{% url 'pedidos_lista' %}{% endif %}"
+                       class="btn btn-sgr-secundario btn-sm px-3">
+                        {% if es_cocinero %}Ir a cocina{% else %}Ver pedidos{% endif %}
+                    </a>
                 </div>
-            </div>
-
-            <div class="row g-3">
-                {% for item in request.menu_navegacion %}
-                    {% if item.clave != 'panel' %}
-                        <div class="col-12 col-sm-6">
-                            <a href="{{ item.url }}" class="sgr-module-tile">
-                                <div class="d-flex align-items-center gap-3">
-                                    <span class="sgr-stat-icon lila" style="width:42px;height:42px;font-size:18px;">
-                                        <i class="bi {{ item.icono }}"></i>
-                                    </span>
-                                    <div class="min-w-0">
-                                        <div class="fw-bold text-dark">{{ item.titulo }}</div>
-                                        <div class="text-muted" style="font-size:11px;">Ir al módulo <i class="bi bi-arrow-right"></i></div>
+                <div id="widget-urgentes-body" class="p-3">
+                    {% if urgentes %}
+                        <div class="d-grid gap-2">
+                            {% for u in urgentes %}
+                                <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 {% if u.critico %}border-danger bg-danger bg-opacity-10{% endif %}">
+                                    <div>
+                                        <span class="fw-bold">#{{ u.pedido_id }}</span>
+                                        <span class="small text-muted ms-2">
+                                            {% if u.tipo == 'mesa' and u.mesa %}Mesa {{ u.mesa|stringformat:"02d" }}{% else %}Para llevar{% endif %}
+                                            · {{ u.estado }}
+                                        </span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="sgr-pill {% if u.critico %}ocupada{% else %}reservada{% endif %}">
+                                            {{ u.minutos_espera }} min{% if u.critico %} · DEMORADO{% endif %}
+                                        </span>
+                                        {% if es_mesero %}
+                                            <a href="{% url 'pedidos_detalle' u.pedido_id %}" class="btn btn-sgr-secundario btn-sm px-3">Ver</a>
+                                        {% endif %}
                                     </div>
                                 </div>
-                            </a>
+                            {% endfor %}
                         </div>
+                    {% else %}
+                        <p class="text-muted small mb-0 text-center py-3">Sin pedidos activos ni demorados en este momento.</p>
                     {% endif %}
-                {% endfor %}
-            </div>
-        </div>
+                </div>
+            </section>
+        {% endif %}
+
+        {% if es_mesero %}
+            <!-- Pedidos listos para entregar -->
+            <section class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Pedidos listos para entregar</h2>
+                        <div class="text-muted" style="font-size:11px;">Pendientes de entrega en sala o despacho para llevar</div>
+                    </div>
+                    <span id="badge-listos-count" class="sgr-pill libre">{{ listos_entregar|length }} listo(s)</span>
+                </div>
+                <div id="widget-listos-body" class="p-3">
+                    {% if listos_entregar %}
+                        <div class="d-grid gap-2">
+                            {% for p in listos_entregar %}
+                                <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:var(--sgr-fondo);">
+                                    <div>
+                                        <span class="fw-bold">#{{ p.pedido_id }}</span>
+                                        <span class="small ms-2">
+                                            {% if p.tipo == 'mesa' and p.mesa %}Mesa {{ p.mesa|stringformat:"02d" }}{% else %}Para llevar{% endif %}
+                                        </span>
+                                        <span class="small text-muted ms-2 font-monospace">${{ p.total|floatformat:2 }}</span>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <a href="{% url 'pedidos_detalle' p.pedido_id %}" class="btn btn-sgr-secundario btn-sm px-3">Detalle</a>
+                                        <form action="{% url 'pedidos_entregar' p.pedido_id %}" method="POST" class="m-0">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sgr-primario btn-sm px-3">Entregar</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0 text-center py-3">No hay pedidos listos esperando entrega.</p>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- Reservas próximas o pendientes de atención (sp_registrar_asistencia) -->
+            <section class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Reservas pendientes de atención</h2>
+                        <div class="text-muted" style="font-size:11px;">
+                            Tolerancia configurada: {{ tolerancia_res }} min · Registra llegada con <code>sp_registrar_asistencia</code>
+                        </div>
+                    </div>
+                    <a href="{% url 'reservas_lista' %}" class="btn btn-sgr-secundario btn-sm px-3">Abrir reservas</a>
+                </div>
+                <div id="widget-reservas-body" class="p-3">
+                    {% if reservas_pendientes %}
+                        <div class="d-grid gap-2">
+                            {% for r in reservas_pendientes %}
+                                <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 {% if r.con_retraso %}border-warning bg-warning bg-opacity-10{% endif %}">
+                                    <div>
+                                        <div class="fw-semibold">
+                                            {{ r.cliente }}
+                                            {% if r.con_retraso %}
+                                                <span class="sgr-pill ocupada ms-1" style="font-size:10px;">Superó tolerancia</span>
+                                            {% elif r.proxima %}
+                                                <span class="sgr-pill reservada ms-1" style="font-size:10px;">Hoy</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="text-muted small">
+                                            Mesa #{{ r.mesa_numero }} ({{ r.mesa_zona }}) · {{ r.fecha }} · <strong>{{ r.hora }}</strong> · {{ r.num_personas }} p.
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <form action="{% url 'reservas_asistencia' r.id %}" method="POST" class="m-0">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="asistio" value="si">
+                                            <input type="hidden" name="volver" value="panel">
+                                            <button type="submit" class="btn btn-sgr-primario btn-sm px-3">Llegó</button>
+                                        </form>
+                                        <form action="{% url 'reservas_asistencia' r.id %}" method="POST" class="m-0"
+                                              onsubmit="return confirm('¿Cancelar reserva #{{ r.id }} por inasistencia?');">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="asistio" value="no">
+                                            <input type="hidden" name="volver" value="panel">
+                                            <button type="submit" class="btn btn-sgr-danger-soft btn-sm px-3">No llegó / Cancelar</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0 text-center py-3">No hay reservas activas próximas por atender.</p>
+                    {% endif %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if es_cajero %}
+            <!-- Pedidos entregados pendientes de facturación (cur_pedidos_sin_factura) -->
+            <section class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Pedidos entregados pendientes de facturación</h2>
+                        <div class="text-muted" style="font-size:11px;">Fuente: <code>cur_pedidos_sin_factura()</code></div>
+                    </div>
+                    <a href="{% url 'facturacion_lista' %}" class="btn btn-sgr-primario btn-sm px-3">Ir a facturación</a>
+                </div>
+                <div id="widget-facturacion-body" class="p-3">
+                    {% if pendientes_factura %}
+                        <div class="d-grid gap-2">
+                            {% for sf in pendientes_factura %}
+                                <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:var(--sgr-fondo);">
+                                    <div>
+                                        <span class="fw-bold">#{{ sf.pedido_id }}</span>
+                                        <span class="small ms-2">
+                                            {% if sf.tipo == 'mesa' and sf.mesa %}Mesa {{ sf.mesa|stringformat:"02d" }}{% else %}Para llevar{% endif %}
+                                        </span>
+                                        <span class="small text-muted ms-2">({{ sf.horas_sin_facturar }} h)</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-bold font-monospace">${{ sf.total|floatformat:2 }}</span>
+                                        <a href="{% url 'facturacion_cobrar' sf.pedido_id %}" class="btn btn-sgr-primario btn-sm px-3">Cobrar</a>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0 text-center py-3">Todos los pedidos entregados ya han sido facturados.</p>
+                    {% endif %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if es_admin %}
+            <!-- Ingredientes en riesgo (vw_stock_critico) solo para Administrador -->
+            <section class="sgr-card overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Ingredientes en riesgo (<code>vw_stock_critico</code>)</h2>
+                        <div class="text-muted" style="font-size:11px;">Existencias agotadas, críticas o bajas que requieren reposición</div>
+                    </div>
+                    <a href="{% url 'inventario_lista' %}" class="btn btn-sgr-secundario btn-sm px-3">Gestionar inventario</a>
+                </div>
+                <div id="widget-stock-body" class="p-3">
+                    {% if stock_riesgo %}
+                        <div class="d-grid gap-2">
+                            {% for s in stock_riesgo %}
+                                <div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <div>
+                                        <span class="fw-semibold">{{ s.ingrediente }}</span>
+                                        <span class="small text-muted ms-2 font-monospace">{{ s.stock_actual }} / mín. {{ s.stock_minimo }} {{ s.unidad }}</span>
+                                    </div>
+                                    <span class="sgr-pill {% if s.nivel == 'bajo' %}reservada{% else %}ocupada{% endif %} text-capitalize">{{ s.nivel }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0 text-center py-3">Todo el inventario se encuentra en nivel normal.</p>
+                    {% endif %}
+                </div>
+            </section>
+        {% endif %}
     </div>
 </div>
+
+<!-- Formulario CSRF oculto para botones de entrega/asistencia renderizados tras refresco parcial -->
+<form id="panel-csrf-form" class="d-none">{% csrf_token %}</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+
+  const INTERVALO_SEG = {{ refresco_panel_segundos|default:30 }};
+  const ES_ADMIN = {{ es_admin|yesno:"true,false" }};
+  const ES_MESERO = {{ es_mesero|yesno:"true,false" }};
+  const ES_CAJERO = {{ es_cajero|yesno:"true,false" }};
+  const ES_COCINERO = {{ es_cocinero|yesno:"true,false" }};
+  let cargando = false;
+
+  function esc(txt) {
+    return String(txt || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function csrfToken() {
+    const inp = document.querySelector("#panel-csrf-form input[name='csrfmiddlewaretoken']");
+    return inp ? inp.value : "";
+  }
+
+  function actualizarWidgets(data) {
+    if (!data || !data.ok) return;
+    const ind = data.indicadores || {};
+    const kpiPed = document.getElementById("kpi-pedidos-activos");
+    const kpiVen = document.getElementById("kpi-ventas-hoy");
+    const kpiMes = document.getElementById("kpi-mesas");
+    const kpiStk = document.getElementById("kpi-stock-riesgo");
+    const kpiStkIcon = document.getElementById("kpi-stock-icono");
+    if (kpiPed) kpiPed.textContent = ind.pedidos_activos ?? 0;
+    if (kpiVen) kpiVen.textContent = "$" + Number(ind.ventas_hoy || 0).toFixed(2);
+    if (kpiMes) kpiMes.textContent = (ind.mesas_libres ?? 0) + " / " + (ind.mesas_ocupadas ?? 0);
+    if (kpiStk) kpiStk.textContent = ind.ingredientes_riesgo ?? 0;
+    if (kpiStkIcon) {
+      kpiStkIcon.className = "sgr-stat-icon " + ((ind.ingredientes_riesgo || 0) > 0 ? "rojo" : "teal");
+    }
+
+    const token = esc(csrfToken());
+
+    const urgEl = document.getElementById("widget-urgentes-body");
+    if (urgEl && (ES_COCINERO || ES_MESERO)) {
+      const urg = data.urgentes || [];
+      if (!urg.length) {
+        urgEl.innerHTML = '<p class="text-muted small mb-0 text-center py-3">Sin pedidos activos ni demorados en este momento.</p>';
+      } else {
+        urgEl.innerHTML = '<div class="d-grid gap-2">' + urg.map(function (u) {
+          const destino = (u.tipo === "mesa" && u.mesa) ? ("Mesa " + String(u.mesa).padStart(2, "0")) : "Para llevar";
+          const btnVer = ES_MESERO ? ('<a href="/pedidos/' + u.pedido_id + '/" class="btn btn-sgr-secundario btn-sm px-3">Ver</a>') : "";
+          return '<div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 ' + (u.critico ? "border-danger bg-danger bg-opacity-10" : "") + '">' +
+            '<div><span class="fw-bold">#' + u.pedido_id + '</span><span class="small text-muted ms-2">' + esc(destino) + ' · ' + esc(u.estado) + '</span></div>' +
+            '<div class="d-flex align-items-center gap-2"><span class="sgr-pill ' + (u.critico ? "ocupada" : "reservada") + '">' + (u.minutos_espera || 0) + ' min' + (u.critico ? " · DEMORADO" : "") + '</span>' + btnVer + '</div></div>';
+        }).join("") + "</div>";
+      }
+    }
+
+    const lisEl = document.getElementById("widget-listos-body");
+    const badgeListos = document.getElementById("badge-listos-count");
+    if (lisEl && ES_MESERO) {
+      const listos = data.listos_entregar || [];
+      if (badgeListos) badgeListos.textContent = listos.length + " listo(s)";
+      if (!listos.length) {
+        lisEl.innerHTML = '<p class="text-muted small mb-0 text-center py-3">No hay pedidos listos esperando entrega.</p>';
+      } else {
+        lisEl.innerHTML = '<div class="d-grid gap-2">' + listos.map(function (p) {
+          const destino = (p.tipo === "mesa" && p.mesa) ? ("Mesa " + String(p.mesa).padStart(2, "0")) : "Para llevar";
+          return '<div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:var(--sgr-fondo);">' +
+            '<div><span class="fw-bold">#' + p.pedido_id + '</span><span class="small ms-2">' + esc(destino) + '</span><span class="small text-muted ms-2 font-monospace">$' + Number(p.total || 0).toFixed(2) + '</span></div>' +
+            '<div class="d-flex gap-2"><a href="/pedidos/' + p.pedido_id + '/" class="btn btn-sgr-secundario btn-sm px-3">Detalle</a>' +
+            '<form action="/pedidos/' + p.pedido_id + '/entregar/" method="POST" class="m-0"><input type="hidden" name="csrfmiddlewaretoken" value="' + token + '"><button type="submit" class="btn btn-sgr-primario btn-sm px-3">Entregar</button></form></div></div>';
+        }).join("") + "</div>";
+      }
+    }
+
+    const resEl = document.getElementById("widget-reservas-body");
+    if (resEl && ES_MESERO) {
+      const ress = data.reservas_pendientes || [];
+      if (!ress.length) {
+        resEl.innerHTML = '<p class="text-muted small mb-0 text-center py-3">No hay reservas activas próximas por atender.</p>';
+      } else {
+        resEl.innerHTML = '<div class="d-grid gap-2">' + ress.map(function (r) {
+          const tag = r.con_retraso ? '<span class="sgr-pill ocupada ms-1" style="font-size:10px;">Superó tolerancia</span>' : (r.proxima ? '<span class="sgr-pill reservada ms-1" style="font-size:10px;">Hoy</span>' : "");
+          return '<div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 ' + (r.con_retraso ? "border-warning bg-warning bg-opacity-10" : "") + '">' +
+            '<div><div class="fw-semibold">' + esc(r.cliente) + tag + '</div><div class="text-muted small">Mesa #' + r.mesa_numero + ' (' + esc(r.mesa_zona) + ') · ' + esc(r.fecha) + ' · <strong>' + esc(r.hora) + '</strong> · ' + r.num_personas + ' p.</div></div>' +
+            '<div class="d-flex gap-2">' +
+            '<form action="/reservas/' + r.id + '/asistencia/" method="POST" class="m-0"><input type="hidden" name="csrfmiddlewaretoken" value="' + token + '"><input type="hidden" name="asistio" value="si"><input type="hidden" name="volver" value="panel"><button type="submit" class="btn btn-sgr-primario btn-sm px-3">Llegó</button></form>' +
+            '<form action="/reservas/' + r.id + '/asistencia/" method="POST" class="m-0"><input type="hidden" name="csrfmiddlewaretoken" value="' + token + '"><input type="hidden" name="asistio" value="no"><input type="hidden" name="volver" value="panel"><button type="submit" class="btn btn-sgr-danger-soft btn-sm px-3">No llegó / Cancelar</button></form>' +
+            '</div></div>';
+        }).join("") + "</div>";
+      }
+    }
+
+    const facEl = document.getElementById("widget-facturacion-body");
+    if (facEl && ES_CAJERO) {
+      const pends = data.pendientes_factura || [];
+      if (!pends.length) {
+        facEl.innerHTML = '<p class="text-muted small mb-0 text-center py-3">Todos los pedidos entregados ya han sido facturados.</p>';
+      } else {
+        facEl.innerHTML = '<div class="d-grid gap-2">' + pends.map(function (sf) {
+          const destino = (sf.tipo === "mesa" && sf.mesa) ? ("Mesa " + String(sf.mesa).padStart(2, "0")) : "Para llevar";
+          return '<div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:var(--sgr-fondo);">' +
+            '<div><span class="fw-bold">#' + sf.pedido_id + '</span><span class="small ms-2">' + esc(destino) + '</span><span class="small text-muted ms-2">(' + Number(sf.horas_sin_facturar || 0).toFixed(1) + ' h)</span></div>' +
+            '<div class="d-flex align-items-center gap-2"><span class="fw-bold font-monospace">$' + Number(sf.total || 0).toFixed(2) + '</span><a href="/facturacion/cobrar/' + sf.pedido_id + '/" class="btn btn-sgr-primario btn-sm px-3">Cobrar</a></div></div>';
+        }).join("") + "</div>";
+      }
+    }
+
+    const stkEl = document.getElementById("widget-stock-body");
+    if (stkEl && ES_ADMIN) {
+      const stocks = data.stock_riesgo || [];
+      if (!stocks.length) {
+        stkEl.innerHTML = '<p class="text-muted small mb-0 text-center py-3">Todo el inventario se encuentra en nivel normal.</p>';
+      } else {
+        stkEl.innerHTML = '<div class="d-grid gap-2">' + stocks.map(function (s) {
+          return '<div class="rounded-4 border p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+            '<div><span class="fw-semibold">' + esc(s.ingrediente) + '</span><span class="small text-muted ms-2 font-monospace">' + Number(s.stock_actual).toFixed(2) + ' / mín. ' + Number(s.stock_minimo).toFixed(2) + ' ' + esc(s.unidad) + '</span></div>' +
+            '<span class="sgr-pill ' + (s.nivel === "bajo" ? "reservada" : "ocupada") + ' text-capitalize">' + esc(s.nivel) + '</span></div>';
+        }).join("") + "</div>";
+      }
+    }
+
+    const horaEl = document.getElementById("panel-sync-hora");
+    if (horaEl) horaEl.textContent = data.timestamp || "";
+    const badge = document.getElementById("panel-badge-sync");
+    if (badge) badge.className = "sgr-pill libre d-inline-flex align-items-center gap-1";
+  }
+
+  function refrescarPanel() {
+    if (cargando) return;
+    cargando = true;
+    fetch("{% url 'panel_alertas_json' %}", {
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest" }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        cargando = false;
+        if (data && data.ok) {
+          actualizarWidgets(data);
+        }
+      })
+      .catch(function () {
+        cargando = false;
+        const badge = document.getElementById("panel-badge-sync");
+        if (badge) badge.className = "sgr-pill ocupada d-inline-flex align-items-center gap-1";
+      });
+  }
+
+  const btnAct = document.getElementById("btn-actualizar-panel");
+  if (btnAct) {
+    btnAct.addEventListener("click", refrescarPanel);
+  }
+
+  setInterval(function () {
+    if (document.visibilityState === "visible") {
+      refrescarPanel();
+    }
+  }, Math.max(5, INTERVALO_SEG) * 1000);
+})();
+</script>
 {% endblock %}
