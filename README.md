@@ -145,7 +145,7 @@ Toda la lógica crítica de integridad y negocio reside en **PostgreSQL 16**; Dj
 | Vistas SQL | 10 | `vw_*` | [`database/programables/04_vistas.sql`](database/programables/04_vistas.sql) |
 | Procedimientos almacenados | 10 | `sp_*` | [`database/programables/05_procedimientos.sql`](database/programables/05_procedimientos.sql) |
 
-**Orden de carga automática (volumen vacío):** al iniciar Docker por primera vez, PostgreSQL ejecuta `01_schema.sql`, `02_datos_base.sql`, `03_datos_historicos.sql` y luego [`database/99_cargar_programables.sh`](database/99_cargar_programables.sh), que carga `cambios/01_configuracion_sistema.sql`, `programables/00_preparacion.sql`, `01` a `05` y `07_correcciones.sql`. Los archivos [`database/programables/06_pruebas.sql`](database/programables/06_pruebas.sql) y [`database/verificacion/verificacion.sql`](database/verificacion/verificacion.sql) son de **ejecución manual** para pruebas en `psql` o DBeaver.
+**Orden de carga automática (volumen vacío):** al iniciar Docker por primera vez, PostgreSQL ejecuta `01_schema.sql`, `02_datos_base.sql`, `03_datos_historicos.sql` y luego [`database/99_cargar_programables.sh`](database/99_cargar_programables.sh), que carga `cambios/01_configuracion_sistema.sql`, `programables/00_preparacion.sql`, `01` a `05`, `07_correcciones.sql` y, al final después de los programables, [`database/cambios/02_mejoras_docente.sql`](database/cambios/02_mejoras_docente.sql) (correo del cliente, pagos mixtos y parámetros adicionales). Los archivos [`database/programables/06_pruebas.sql`](database/programables/06_pruebas.sql) y [`database/verificacion/verificacion.sql`](database/verificacion/verificacion.sql) son de **ejecución manual** para pruebas en `psql` o DBeaver.
 
 ---
 
@@ -175,6 +175,22 @@ Si deseas conectar la aplicación a un proyecto **Supabase** en la nube en lugar
 1. Carga en tu proyecto Supabase los scripts de `database/` en el orden indicado en la sección anterior.
 2. En `django_app/.env`, comenta el bloque de conexión local (`127.0.0.1:5434`) y completa los datos del **Session Pooler** siguiendo la guía comentada en [`django_app/.env.example`](django_app/.env.example) (`DB_PORT=5432`, `DB_DATABASE=postgres`, `DB_SSLMODE=require` y las credenciales de tu proyecto).
 3. Ejecuta `.\.venv\Scripts\python.exe manage.py migrate` desde `django_app/` para crear `django_session` y `django_migrations`.
+
+---
+
+## 8.1 Configuración opcional de correo electrónico (comprobantes)
+
+Por defecto, `django_app/.env.example` configura `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`, imprimiendo los comprobantes en la consola del servidor sin requerir credenciales SMTP. Si deseas enviar correos reales (por ejemplo con Gmail mediante contraseña de aplicación), ajusta estas variables en `django_app/.env` (nunca subas ese archivo a Git):
+
+```text
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=tu_correo@gmail.com
+EMAIL_HOST_PASSWORD=tu_contrasena_de_aplicacion
+EMAIL_USE_TLS=True
+DEFAULT_FROM_EMAIL=tu_correo@gmail.com
+```
 
 ---
 
