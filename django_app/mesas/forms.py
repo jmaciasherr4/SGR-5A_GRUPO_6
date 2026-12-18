@@ -4,6 +4,7 @@ Formularios y validaciones del módulo Mesas.
 
 from django import forms
 
+from mesas.zonas_service import normalizar_nombre_zona, resolver_zona_existente
 from nucleo.models import Mesa
 
 ESTADOS_MESA = [
@@ -43,6 +44,8 @@ class MesaForm(forms.Form):
             'class': 'form-control',
             'placeholder': 'Ej. Salón Principal o Terraza',
             'list': 'zonas-sugeridas',
+            'data-autocomplete-tipo': 'zonas',
+            'data-autocomplete-min': '0',
             'required': True,
         }),
     )
@@ -75,7 +78,76 @@ class MesaForm(forms.Form):
         return cap
 
     def clean_zona(self) -> str:
-        zona = (self.cleaned_data.get('zona') or '').strip()
+        zona = normalizar_nombre_zona(self.cleaned_data.get('zona') or '')
         if not zona:
             raise forms.ValidationError('La zona de la mesa es obligatoria.')
-        return zona
+        if len(zona) > 50:
+            raise forms.ValidationError('La zona no puede superar los 50 caracteres.')
+        existente, _ = resolver_zona_existente(zona)
+        return existente or zona
+
+
+class ZonaCrearForm(forms.Form):
+    """Formulario para crear una nueva zona de mesas sin duplicados."""
+
+    nombre = forms.CharField(
+        label='Nombre de la zona',
+        max_length=50,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej. Salón VIP, Patio Exterior…',
+            'maxlength': '50',
+            'required': True,
+        }),
+    )
+
+    def clean_nombre(self) -> str:
+        val = normalizar_nombre_zona(self.cleaned_data.get('nombre') or '')
+        if not val:
+            raise forms.ValidationError('El nombre de la zona es obligatorio.')
+        return val
+
+
+class ZonaRenombrarForm(forms.Form):
+    """Formulario para renombrar una zona y actualizar sus mesas asociadas."""
+
+    zona_actual = forms.CharField(max_length=50)
+    zona_nueva = forms.CharField(
+        label='Nuevo nombre de zona',
+        max_length=50,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'maxlength': '50', 'required': True}),
+    )
+
+    def clean_zona_actual(self) -> str:
+        val = normalizar_nombre_zona(self.cleaned_data.get('zona_actual') or '')
+        if not val:
+            raise forms.ValidationError('La zona actual es obligatoria.')
+        return val
+
+    def clean_zona_nueva(self) -> str:
+        val = normalizar_nombre_zona(self.cleaned_data.get('zona_nueva') or '')
+        if not val:
+            raise forms.ValidationError('El nuevo nombre de la zona es obligatorio.')
+        return val
+
+
+class ZonaEliminarForm(forms.Form):
+    """Formulario para eliminar una zona o reasignar sus mesas antes de eliminarla."""
+
+    zona_eliminar = forms.CharField(max_length=50)
+    zona_destino = forms.CharField(max_length=50, required=False)
+
+    def clean_zona_eliminar(self) -> str:
+        val = normalizar_nombre_zona(self.cleaned_data.get('zona_eliminar') or '')
+        if not val:
+            raise forms.ValidationError('Debes indicar la zona que deseas eliminar.')
+        return val
+
+    def clean_zona_destino(self) -> str:
+        return normalizar_nombre_zona(self.cleaned_data.get('zona_destino') or '')
+
+    def clean_zona_nueva(self) -> str:
+        val = (self.cleaned_data.get('zona_nueva') or '').strip()
+        if not val:
+            raise forms.ValidationError('El nuevo nombre de zona no puede quedar vacío.')
+        return val

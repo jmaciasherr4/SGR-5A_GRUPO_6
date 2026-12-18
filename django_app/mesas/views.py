@@ -14,13 +14,24 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from mesas.forms import ESTADOS_MESA, MesaForm
+from mesas.forms import ESTADOS_MESA, MesaForm, ZonaCrearForm, ZonaEliminarForm, ZonaRenombrarForm
+from mesas.zonas_service import (
+    crear_zona_en_catalogo,
+    eliminar_zona_seguro,
+    listar_zonas_con_mesas,
+    obtener_nombres_zonas_disponibles,
+    renombrar_zona_seguro,
+)
 from nucleo.db import FN_MESA_DISPONIBLE, VW_ESTADO_MESAS, consultar_vista, extraer_mensaje_bd, llamar_funcion
 from nucleo.decoradores import roles_permitidos
 from nucleo.models import Mesa, Pedido, Reserva
 
 logger = logging.getLogger(__name__)
 _ESTADOS_VALIDOS = {k for k, _ in ESTADOS_MESA}
+
+
+def _zonas_existentes() -> list[str]:
+    return obtener_nombres_zonas_disponibles()
 
 
 def _validar_cambio_estado_mesa(mesa: Mesa, nuevo_estado: str) -> str | None:
@@ -172,6 +183,7 @@ def index(request: HttpRequest) -> HttpResponse:
         'mesas/index.html',
         {
             'zonas_lista': zonas_lista,
+            'zonas_sugeridas': _zonas_existentes(),
             'conteos': conteos,
             'estado_filtro': estado_filtro,
             'mesa_seleccionada': mesa_seleccionada,
@@ -179,6 +191,107 @@ def index(request: HttpRequest) -> HttpResponse:
             'es_admin': es_admin,
         },
     )
+
+
+@roles_permitidos('administrador', 'mesero')
+def zonas(request: HttpRequest) -> HttpResponse:
+    """Lista todas las zonas (con mesas y vacías), con búsqueda y acciones CRUD para administrador."""
+    q = (request.GET.get('q') or '').strip()
+    todas_zonas, _ = listar_zonas_con_mesas('')
+    zonas_filtradas, resumen = listar_zonas_con_mesas(q)
+    nombres_destino = [z['zona'] for z in todas_zonas]
+    for z in zonas_filtradas:
+        z['destinos_disponibles'] = [n for n in nombres_destino if n.casefold() != z['zona'].casefold()]
+
+    es_admin = request.usuario.get('rol') == 'administrador'
+    return render(
+        request,
+        'mesas/zonas.html',
+        {
+            'zonas': zonas_filtradas,
+            'resumen': resumen,
+            'q': q,
+            'form_crear': ZonaCrearForm(),
+            'es_admin': es_admin,
+        },
+    )
+
+
+@require_POST
+@roles_permitidos('administrador')
+def crear_zona(request: HttpRequest) -> HttpResponse:
+    """Registra una nueva zona sin duplicados (insensible a mayúsculas y espacios)."""
+    form = ZonaCrearForm(request.POST)
+    if not form.is_valid():
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+        return redirect('mesas_zonas')
+
+    try:
+        ok, msg = crear_zona_en_catalogo(form.cleaned_data['nombre'], usuario_id=request.usuario.get('id'))
+        if ok:
+            messages.success(request, msg)
+        else:
+            messages.error(request, msg)
+    except DatabaseError as exc:
+        messages.error(request, extraer_mensaje_bd(exc))
+
+    return redirect('mesas_zonas')
+
+
+@require_POST
+@roles_permitidos('administrador')
+def renombrar_zona(request: HttpRequest) -> HttpResponse:
+    """Renombra una zona y actualiza todas las mesas correspondientes en una transacción."""
+    form = ZonaRenombrarForm(request.POST)
+    if not form.is_valid():
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+        return redirect('mesas_zonas')
+
+    try:
+        ok, msg = renombrar_zona_seguro(
+            form.cleaned_data['zona_actual'],
+            form.cleaned_data['zona_nueva'],
+            usuario_id=request.usuario.get('id'),
+        )
+        if ok:
+            messages.success(request, msg)
+        else:
+            messages.error(request, msg)
+    except DatabaseError as exc:
+        messages.error(request, extraer_mensaje_bd(exc))
+
+    return redirect('mesas_zonas')
+
+
+@require_POST
+@roles_permitidos('administrador')
+def eliminar_zona(request: HttpRequest) -> HttpResponse:
+    """Elimina una zona vacía o reasigna sus mesas antes de eliminarla de forma transaccional."""
+    form = ZonaEliminarForm(request.POST)
+    if not form.is_valid():
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+        return redirect('mesas_zonas')
+
+    try:
+        ok, msg = eliminar_zona_seguro(
+            form.cleaned_data['zona_eliminar'],
+            form.cleaned_data.get('zona_destino', ''),
+            usuario_id=request.usuario.get('id'),
+        )
+        if ok:
+            messages.success(request, msg)
+        else:
+            messages.error(request, msg)
+    except DatabaseError as exc:
+        messages.error(request, extraer_mensaje_bd(exc))
+
+    return redirect('mesas_zonas')
 
 
 @roles_permitidos('administrador')
@@ -203,7 +316,11 @@ def crear(request: HttpRequest) -> HttpResponse:
     else:
         form = MesaForm()
 
-    return render(request, 'mesas/formulario.html', {'form': form, 'es_edicion': False})
+    return render(
+        request,
+        'mesas/formulario.html',
+        {'form': form, 'es_edicion': False, 'zonas_sugeridas': _zonas_existentes()},
+    )
 
 
 @roles_permitidos('administrador')
@@ -249,7 +366,7 @@ def editar(request: HttpRequest, mesa_id: int) -> HttpResponse:
     return render(
         request,
         'mesas/formulario.html',
-        {'form': form, 'mesa': mesa, 'es_edicion': True},
+        {'form': form, 'mesa': mesa, 'es_edicion': True, 'zonas_sugeridas': _zonas_existentes()},
     )
 
 
