@@ -9,7 +9,7 @@ import logging
 import unicodedata
 
 from django.contrib import messages
-from django.db import DatabaseError, IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,7 +18,7 @@ from django.views.decorators.http import require_POST
 from menu.forms import CategoriaForm, PlatoForm
 from nucleo.db import extraer_mensaje_bd
 from nucleo.decoradores import roles_permitidos
-from nucleo.models import CategoriaMenu, Plato
+from nucleo.models import CategoriaMenu, Ingrediente, Plato, PlatoIngrediente
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +126,7 @@ def crear_plato(request: HttpRequest) -> HttpResponse:
 
 @roles_permitidos('administrador')
 def editar_plato(request: HttpRequest, plato_id: int) -> HttpResponse:
-    """Edita los datos y precio de un plato existente."""
+    """Edita los datos, precio y receta (plato_ingrediente) de un plato existente."""
     plato = get_object_or_404(Plato.objects.select_related('categoria'), id=plato_id)
 
     if request.method == 'POST':
@@ -154,11 +154,88 @@ def editar_plato(request: HttpRequest, plato_id: int) -> HttpResponse:
             'activo': plato.activo,
         })
 
+    receta_items = list(
+        PlatoIngrediente.objects.select_related('ingrediente')
+        .filter(plato_id=plato.id)
+        .order_by('ingrediente__nombre')
+    )
+    ingredientes_disponibles = list(Ingrediente.objects.all().order_by('nombre'))
+
     return render(
         request,
         'menu/formulario.html',
-        {'form': form, 'plato': plato, 'es_edicion': True},
+        {
+            'form': form,
+            'plato': plato,
+            'es_edicion': True,
+            'receta_items': receta_items,
+            'ingredientes_disponibles': ingredientes_disponibles,
+        },
     )
+
+
+@require_POST
+@roles_permitidos('administrador')
+def receta_plato_guardar(request: HttpRequest, plato_id: int) -> HttpResponse:
+    """Agrega o actualiza un ingrediente en la receta del plato (plato_ingrediente)."""
+    from decimal import Decimal, InvalidOperation
+
+    plato = get_object_or_404(Plato, id=plato_id)
+    ing_id_raw = (request.POST.get('ingrediente_id') or '').strip()
+    ing_nombre = (request.POST.get('ingrediente_nombre') or '').strip()
+    cant_raw = (request.POST.get('cantidad_por_plato') or '').strip()
+
+    ingrediente = None
+    if ing_id_raw.isdigit():
+        ingrediente = Ingrediente.objects.filter(id=int(ing_id_raw)).first()
+    if ingrediente is None and ing_nombre:
+        ingrediente = Ingrediente.objects.filter(nombre__iexact=ing_nombre).first()
+
+    try:
+        cantidad = Decimal(cant_raw)
+    except (InvalidOperation, ValueError):
+        cantidad = Decimal('0')
+
+    if ingrediente is None:
+        messages.error(request, 'Selecciona un ingrediente válido para la receta.')
+    elif cantidad <= 0:
+        messages.error(request, 'La cantidad por plato debe ser mayor que cero.')
+    else:
+        try:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        '''
+                        INSERT INTO plato_ingrediente (plato_id, ingrediente_id, cantidad_por_plato)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (plato_id, ingrediente_id)
+                        DO UPDATE SET cantidad_por_plato = EXCLUDED.cantidad_por_plato;
+                        ''',
+                        [plato.id, ingrediente.id, cantidad],
+                    )
+            messages.success(request, f'Ingrediente «{ingrediente.nombre}» guardado en la receta.')
+        except DatabaseError as exc:
+            messages.error(request, extraer_mensaje_bd(exc))
+
+    return redirect('menu_editar', plato_id=plato.id)
+
+
+@require_POST
+@roles_permitidos('administrador')
+def receta_plato_eliminar(request: HttpRequest, plato_id: int, ingrediente_id: int) -> HttpResponse:
+    """Retira un ingrediente de la receta del plato."""
+    plato = get_object_or_404(Plato, id=plato_id)
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    'DELETE FROM plato_ingrediente WHERE plato_id = %s AND ingrediente_id = %s;',
+                    [plato.id, ingrediente_id],
+                )
+        messages.success(request, 'Ingrediente retirado de la receta.')
+    except DatabaseError as exc:
+        messages.error(request, extraer_mensaje_bd(exc))
+    return redirect('menu_editar', plato_id=plato.id)
 
 
 @require_POST
