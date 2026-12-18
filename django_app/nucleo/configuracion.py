@@ -69,6 +69,10 @@ CONFIG_POR_DEFECTO: dict[str, str] = {
     'iva_porcentaje': '15',
     'minutos_alerta_pedido': '20',
     'dias_proyeccion_stock': '14',
+    'minutos_tolerancia_reserva': '15',
+    'enviar_comprobante': 'true',
+    'refresco_cocina_segundos': '15',
+    'refresco_panel_segundos': '30',
 }
 
 MODULOS_LANDING_POR_DEFECTO: list[dict[str, Any]] = [

@@ -19,6 +19,7 @@ class Persona(models.Model):
     apellidos = models.CharField(max_length=100)
     documento = models.CharField(unique=True, max_length=20)
     telefono = models.CharField(max_length=20, blank=True, null=True)
+    correo = models.EmailField(max_length=150, blank=True, null=True)
 
     class Meta:
         managed = False
@@ -172,6 +173,16 @@ class Factura(models.Model):
     class Meta:
         managed = False
         db_table = 'factura'
+
+
+class FacturaPago(models.Model):
+    factura = models.ForeignKey(Factura, models.DO_NOTHING)
+    forma_pago = models.CharField(max_length=20)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'factura_pago'
 
 
 class DiaEspecial(models.Model):
