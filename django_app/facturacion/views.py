@@ -16,7 +16,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage
 from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db import DatabaseError, connection
@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from psycopg.types.json import Jsonb
 
+from facturacion.pdf import generar_pdf_factura, nombre_archivo_factura_pdf
 from nucleo.configuracion import obtener_config
 from nucleo.db import (
     CUR_PEDIDOS_SIN_FACTURA,
@@ -155,13 +156,16 @@ def _enviar_comprobante_correo(
     lineas.append('Gracias por su preferencia.')
 
     try:
-        send_mail(
+        pdf_bytes = generar_pdf_factura(factura, datos_factura, config)
+        nombre_pdf = nombre_archivo_factura_pdf(factura)
+        correo = EmailMessage(
             subject=f'Comprobante Factura #{factura.id} - {nombre_sitio}',
-            message='\n'.join(lineas),
+            body='\n'.join(lineas),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@restaurante.local'),
-            recipient_list=[destino],
-            fail_silently=False,
+            to=[destino],
         )
+        correo.attach(nombre_pdf, pdf_bytes, 'application/pdf')
+        correo.send(fail_silently=False)
         return True, None
     except Exception as exc:
         logger.warning('No se pudo enviar comprobante factura #%s por correo: %s', factura.id, exc)
