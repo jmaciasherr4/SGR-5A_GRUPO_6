@@ -335,7 +335,7 @@ def ejecutar_pruebas() -> None:
         assert fac_tarj.forma_pago == 'tarjeta'
         assert FacturaPago.objects.filter(factura_id=fac_tarj.id, forma_pago='tarjeta').count() == 1
 
-        # 3) Factura pagada con dos métodos (mixto) + envío con locmem.EmailBackend
+        # 3) Factura pagada con dos métodos (mixto) + envío con locmem.EmailBackend y PDF adjunto
         mitad1 = (ped_mesa.total / Decimal('2')).quantize(Decimal('0.01'))
         mitad2 = ped_mesa.total - mitad1
         with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
@@ -352,11 +352,40 @@ def ejecutar_pruebas() -> None:
             )
             assert resp_mixto_ok.status_code == 302
             assert len(mail.outbox) == 1
-            assert 'Comprobante Factura' in mail.outbox[0].subject
+            msg_cobro = mail.outbox[0]
+            assert 'Comprobante Factura' in msg_cobro.subject
+            assert 'Subtotal (sin IVA):' in msg_cobro.body
+            assert 'TOTAL FACTURADO:' in msg_cobro.body
+            assert len(msg_cobro.attachments) == 1
+            nombre_pdf_1, bytes_pdf_1, mime_pdf_1 = msg_cobro.attachments[0]
+            assert mime_pdf_1 == 'application/pdf'
+            assert bytes_pdf_1.startswith(b'%PDF-1.4') and b'%%EOF' in bytes_pdf_1
 
         fac_mixta = Factura.objects.get(pedido_id=ped_mesa.id)
+        assert nombre_pdf_1 == f'Factura_{fac_mixta.id:06d}.pdf'
         assert fac_mixta.forma_pago == 'mixto'
         assert FacturaPago.objects.filter(factura_id=fac_mixta.id).count() == 2
+
+        # Reenvío desde detalle de factura y verificación de impresión HTML intacta
+        r_det_print = cajero_c.get(f'/facturacion/{fac_mixta.id}/', HTTP_HOST='127.0.0.1')
+        assert r_det_print.status_code == 200
+        assert 'window.print()' in r_det_print.content.decode('utf-8')
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            mail.outbox = []
+            r_reenvio = cajero_c.post(
+                f'/facturacion/{fac_mixta.id}/enviar-correo/',
+                {'correo_destino': 'reenvio@ejemplo.com'},
+                HTTP_HOST='127.0.0.1',
+            )
+            assert r_reenvio.status_code == 302
+            assert len(mail.outbox) == 1
+            msg_reenvio = mail.outbox[0]
+            assert len(msg_reenvio.attachments) == 1
+            nombre_pdf_2, bytes_pdf_2, mime_pdf_2 = msg_reenvio.attachments[0]
+            assert nombre_pdf_2 == nombre_pdf_1
+            assert mime_pdf_2 == 'application/pdf'
+            assert bytes_pdf_2.startswith(b'%PDF-1.4')
 
         # 4) Factura pagada con tres métodos (efectivo + tarjeta + transferencia)
         ped_tres = _crear_pedido_entregado(usuario_mesero.id, 'llevar', None, plato)
@@ -378,7 +407,7 @@ def ejecutar_pruebas() -> None:
         assert FacturaPago.objects.filter(factura_id=fac_tres.id).count() == 3
 
         # Fallo de correo NO debe impedir ni revertir la factura
-        with patch('facturacion.views.send_mail', side_effect=RuntimeError('SMTP caído')):
+        with patch('facturacion.views.EmailMessage.send', side_effect=RuntimeError('SMTP caído')):
             resp_mail_fail = cajero_c.post(
                 f'/facturacion/cobrar/{ped_llevar.id}/',
                 {
